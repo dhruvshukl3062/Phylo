@@ -54,7 +54,7 @@ Core principle: A completed test is not necessarily a currently valid test.
 4. Backend: src/app/api/, src/lib/, src/hooks/, supabase/
 5. Dashboard: src/components/dashboard/, src/app/page.tsx, src/app/globals.css
 
-Shared TypeScript contracts live in src/types/index.ts. Coordinate changes to shared interfaces before implementation.
+Shared TypeScript contracts live in [src/types/index.ts](src/types/index.ts). See [docs/API.md](docs/API.md) for HTTP and dashboard hook contracts and [docs/ENGINE.md](docs/ENGINE.md) for dependency and engine contracts. Coordinate changes to shared interfaces before implementation.
 
 ## Design Direction
 
