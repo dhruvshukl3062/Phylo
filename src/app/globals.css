@@ -1,1 +1,87 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --color-bg: #0a0b0d;
+  --color-panel: #0f1114;
+  --color-raised: #15181c;
+  --color-hover: #1b1f24;
+  --color-line: #22272e;
+  --color-line-soft: #1a1e23;
+  --color-fg: #e6e8eb;
+  --color-muted: #8b929c;
+  --color-faint: #565d67;
+
+  --color-ok: #3fb950;
+  --color-warn: #d9a23a;
+  --color-bad: #f0524a;
+  --color-run: #5aa6ff;
+  --color-idle: #6e7681;
+  --color-voice: #b48cff;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11", "ss01", "tnum";
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-run) 35%, transparent);
+}
+
+:focus-visible {
+  outline: 1px solid var(--color-run);
+  outline-offset: 1px;
+}
+
+@keyframes phylo-arrive {
+  0% {
+    background-color: color-mix(in oklab, var(--color-voice) 16%, transparent);
+    box-shadow: inset 2px 0 0 var(--color-voice);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: inset 2px 0 0 transparent;
+  }
+}
+
+.phylo-arrive {
+  animation: phylo-arrive 6s ease-out;
+}
+
+@keyframes phylo-sweep {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.phylo-sweep {
+  transform-origin: left;
+  animation: phylo-sweep 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phylo-arrive,
+  .phylo-sweep {
+    animation: none;
+  }
+}
