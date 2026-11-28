@@ -1,6 +1,6 @@
 import { Graph, layout } from "@dagrejs/dagre";
 
-import type { Dependency, EngineeringCommit, ProjectState, TestRun } from "../../types";
+import type { Dependency, EngineeringCommit, ProjectState, TestRun, VerificationStatus } from "../../types";
 
 export const NODE_WIDTH = 196;
 export const NODE_HEIGHT = 60;
@@ -157,6 +157,25 @@ export function conflictedTests(runs: TestRun[]): Set<string> {
 
 export function conflictingComponents(runs: TestRun[]): Set<string> {
   return new Set(latestCompletedRuns(runs).flatMap((run) => run.status === "conflict" ? run.conflictingComponentIds ?? [] : []));
+}
+
+export type TestDisplayStatus = VerificationStatus | "running";
+
+export function getTestDisplay({ tests, testRuns }: Pick<ProjectState, "tests" | "testRuns">) {
+  const latest = new Map<string, { time: number; run: TestRun }>();
+  for (const run of testRuns) {
+    const time = Date.parse(run.startedAt);
+    const previous = latest.get(run.testId);
+    if (!previous || time > previous.time || (time === previous.time && run.id > previous.run.id)) {
+      latest.set(run.testId, { time, run });
+    }
+  }
+
+  const conflicts = conflictedTests(testRuns);
+  return new Map(tests.map(({ id, status }) => {
+    const displayStatus: TestDisplayStatus = latest.get(id)?.run.status === "running" ? "running" : status;
+    return [id, { status: displayStatus, runConflict: conflicts.has(id) }];
+  }));
 }
 
 export function isSubsystem(category: string): boolean {

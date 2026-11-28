@@ -4,15 +4,14 @@ import {
   Background, BaseEdge, Handle, MarkerType, Position, ReactFlow, getBezierPath, getViewportForBounds, useReactFlow, useViewport,
   type Edge, type EdgeProps, type Node, type NodeProps,
 } from "@xyflow/react";
-import { Box, Check, ChevronRight, CircleDashed, Crosshair, FlaskConical, Layers3, Minus, Plus, TriangleAlert, X } from "lucide-react";
+import { Box, Check, ChevronRight, CircleDashed, Crosshair, FlaskConical, Layers3, LoaderCircle, Minus, Plus, TriangleAlert, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import "@xyflow/react/dist/style.css";
 
-import type { ProjectState, VerificationStatus } from "../../types";
 import {
-  NODE_HEIGHT, NODE_WIDTH, conflictedTests, edgeId, focusTopologyKey, getPropagation, graphBounds, isSubsystem,
-  latestCommit, layoutTopology, neighborsOf, topologyKey,
+  NODE_HEIGHT, NODE_WIDTH, edgeId, focusTopologyKey, getPropagation, getTestDisplay, graphBounds, isSubsystem,
+  latestCommit, layoutTopology, neighborsOf, topologyKey, type TestDisplayStatus,
 } from "./graph-model";
 import { useNodeSelection, type VisualizationProps } from "./interaction";
 import { usePropagationTimeline } from "./use-propagation";
@@ -23,7 +22,8 @@ const statusDetails = {
   stale: { label: "Stale", Icon: TriangleAlert },
   failed: { label: "Failed", Icon: X },
   pending: { label: "Pending", Icon: CircleDashed },
-} satisfies Record<VerificationStatus, { label: string; Icon: typeof Check }>;
+  running: { label: "Running", Icon: LoaderCircle },
+} satisfies Record<TestDisplayStatus, { label: string; Icon: typeof Check }>;
 
 const scopes = [
   { id: "all", label: "Overview" }, { id: "impact", label: "Impact" }, { id: "selection", label: "Selection" },
@@ -34,7 +34,7 @@ type CardData = {
   name: string;
   detail: string;
   kind: "component" | "subsystem" | "test";
-  status?: VerificationStatus;
+  status?: TestDisplayStatus;
   runConflict?: boolean;
   selection: boolean;
   impact?: "modified" | "affected";
@@ -126,7 +126,7 @@ function GraphControls({ container, bounds, ready }: {
     if (!graph || !bounds || !graph.clientWidth || !graph.clientHeight) return;
     // Dagre positions and fixed card sizes are available before React Flow measures any DOM nodes.
     const viewport = getViewportForBounds(bounds, graph.clientWidth, graph.clientHeight, minZoom, 1.15, {
-      top: "54px", right: "24px", bottom: "53px", left: "24px",
+      top: "54px", right: "24px", bottom: "72px", left: "24px",
     });
     void setViewport(viewport, { duration });
   }, [bounds, container, setViewport]);
@@ -158,13 +158,6 @@ function GraphControls({ container, bounds, ready }: {
   );
 }
 
-function testDisplay(state: ProjectState) {
-  const conflictIds = conflictedTests(state.testRuns);
-  return new Map(state.tests.map(({ id, status }) => [id, {
-    status, runConflict: conflictIds.has(id),
-  }]));
-}
-
 export function DependencyGraph(props: VisualizationProps) {
   const { state, highlightedNodeIds } = props;
   const container = useRef<HTMLDivElement>(null);
@@ -187,8 +180,8 @@ export function DependencyGraph(props: VisualizationProps) {
   const viewKey = focusIds ? focusTopologyKey(key, focusIds) : key;
   const { edges: topology, positions } = useMemo(() => viewKey === key ? overview : layoutTopology(viewKey), [key, overview, viewKey]);
   const bounds = useMemo(() => graphBounds(positions), [positions]);
-  const currentTests = useMemo(() => testDisplay(state), [state]);
-  const priorTests = useMemo(() => timeline.from && testDisplay(timeline.from), [timeline.from]);
+  const currentTests = useMemo(() => getTestDisplay(state), [state]);
+  const priorTests = useMemo(() => timeline.from && getTestDisplay(timeline.from), [timeline.from]);
 
   function node(id: string, data: Pick<CardData, "kind" | "name" | "detail" | "status" | "runConflict">): GraphNode {
     const stage = propagation.nodeStages.get(id);
@@ -211,7 +204,9 @@ export function DependencyGraph(props: VisualizationProps) {
     ...state.tests.map(({ id, name, durationMinutes }) => {
       const stage = propagation.nodeStages.get(id);
       const before = stage !== undefined && stage > timeline.phase ? priorTests?.get(id) : undefined;
-      const verification = before ?? currentTests.get(id);
+      const current = currentTests.get(id);
+      // Test execution can start or finish while dependency propagation is still animating.
+      const verification = before?.status === "running" || current?.status === "running" ? current : before ?? current;
       return node(id, {
         kind: "test", name, detail: `${durationMinutes} min`,
         status: verification?.status, runConflict: verification?.runConflict,
@@ -240,7 +235,7 @@ export function DependencyGraph(props: VisualizationProps) {
       {nodes.length ? (
         <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
           nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}
-          proOptions={{ hideAttribution: true }} minZoom={minZoom} maxZoom={2}
+          attributionPosition="bottom-left" minZoom={minZoom} maxZoom={2}
           onInit={handleInit} preventScrolling={false} zoomOnScroll={false}>
           <Background gap={20} size={1} color="#28374a" />
           <GraphControls container={container} bounds={bounds} ready={ready} />

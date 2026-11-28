@@ -4,7 +4,7 @@ import { Box, Compass, Crosshair } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
 
-import { conflictingComponents, getPropagation, latestCommit } from "./graph-model";
+import { conflictingComponents, getPropagation, getTestDisplay, latestCommit } from "./graph-model";
 import { useNodeSelection, type VisualizationProps } from "./interaction";
 import { RobotSchematic } from "./RobotSchematic";
 import { matchRobotRegions, NAVIGATION_HARDWARE, type PartAppearance, type RobotRegionId } from "./robot-model";
@@ -34,6 +34,8 @@ export function RobotModel(props: VisualizationProps) {
   const hypothetical = new Set(highlightedNodeIds);
   const inspected = [...matched.values()].find(({ id }) => id === selectedId);
   const externallySelected = state.tests.find(({ id }) => id === selectedId) ?? state.components.find(({ id }) => id === selectedId);
+  const testDisplays = useMemo(() => getTestDisplay(state), [state]);
+  const verification = selectedId === undefined ? undefined : testDisplays.get(selectedId);
   const tooltipRegion = focusedId ?? hoveredId;
   const tooltip = tooltipRegion ? matched.get(tooltipRegion) : undefined;
   const inspectNavigation = selectedId === "navigation" || tooltipRegion === "navigation";
@@ -147,6 +149,12 @@ export function RobotModel(props: VisualizationProps) {
             <div>
               <div className={styles.inspectorHeading}><strong>{externallySelected?.name ?? "Inspect a component"}</strong></div>
               <p>{externallySelected ? "This node has no region in the robot model." : "Select a part to see its version and details."}</p>
+              {verification && (
+                <div className={styles.inspectorTestStatus}>
+                  <span className={styles.status} data-status={verification.status}>{verification.status}</span>
+                  {verification.runConflict && <span className={styles.conflictBadge}>Conflict</span>}
+                </div>
+              )}
             </div>
           </>
         )}

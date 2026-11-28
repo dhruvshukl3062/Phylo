@@ -5,13 +5,21 @@ import { describe, expect, it } from "vitest";
 
 import { applyDemoCommit, playCalibrationConflict, simulateBatteryReplacement } from "../../app/visualization-preview/preview-scenarios";
 import { createInitialProjectState } from "../../data/robot";
-import { getReportedTestResult } from "../../engine";
-import { conflictedTests, conflictingComponents, edgeId, focusTopologyKey, getPropagation, graphBounds, layoutTopology, neighborsOf, topologyKey } from "./graph-model";
+import { completeTest, getReportedTestResult, startTest } from "../../engine";
+import { conflictedTests, conflictingComponents, edgeId, focusTopologyKey, getPropagation, getTestDisplay, graphBounds, layoutTopology, neighborsOf, topologyKey } from "./graph-model";
 import { matchRobotRegions, NAVIGATION_HARDWARE, partTone, ROBOT_REGION_IDS, type PartAppearance } from "./robot-model";
 import { assemblyBounds, buildRobotAssembly, frameAssembly } from "./robot-scene";
 import { RobotSchematic } from "./RobotSchematic";
 
 const timestamp = "2026-11-28T15:00:00.000Z";
+
+function startCalibration() {
+  const state = createInitialProjectState();
+  return startTest(state, {
+    action: "start", testId: "drivetrain-calibration", engineerId: "engineer-priya",
+    expectedStateVersion: state.stateVersion,
+  }, { id: "calibration-run", timestamp });
+}
 
 describe("visualization contracts", () => {
   it("matches all 16 exact component IDs in both robot views", () => {
@@ -176,6 +184,30 @@ describe("visualization contracts", () => {
     expect(state).toEqual(original);
   });
 
+  it("shows the latest started test run as running", () => {
+    const { state, run } = startCalibration();
+    expect(getTestDisplay(state).get(run.testId)).toEqual({ status: "running", runConflict: false });
+  });
+
+  it("shows valid after a passed calibration with unchanged hardware", () => {
+    const { state, run } = startCalibration();
+    const completed = completeTest(state, {
+      action: "complete", runId: run.id, engineerId: run.engineerId, result: "passed",
+      expectedStateVersion: state.stateVersion,
+    }, { timestamp: "2026-11-28T15:01:00.000Z" });
+    expect(getTestDisplay(completed.state).get(run.testId)).toEqual({ status: "valid", runConflict: false });
+
+    const olderRun = { ...run, id: "older-calibration-run", startedAt: "2026-11-28T14:00:00.000Z" };
+    const unordered = { ...completed.state, testRuns: [completed.run, olderRun] };
+    expect(getTestDisplay(unordered).get(run.testId)?.status).toBe("valid");
+  });
+
+  it("keeps a never-run pending test pending", () => {
+    const state = createInitialProjectState();
+    const test = { ...state.tests[0], status: "pending" as const };
+    expect(getTestDisplay({ tests: [test], testRuns: [] }).get(test.id)).toEqual({ status: "pending", runConflict: false });
+  });
+
   it("retains the reported pass, captured version and stale verification after the conflict", () => {
     const state = createInitialProjectState();
     const original = structuredClone(state);
@@ -185,12 +217,13 @@ describe("visualization contracts", () => {
     expect(completed.run.engineerId).toBe("engineer-priya");
     expect(completed.run.status).toBe("conflict");
     expect(getReportedTestResult(completed.run)).toBe("passed");
-    expect(started.state.tests.find(({ id }) => id === "drivetrain-calibration")?.status).toBe("pending");
+    expect(getTestDisplay(started.state).get(started.run.testId)?.status).toBe("running");
     expect(completed.run.conflictingComponentIds).toEqual(["front-left-motor"]);
     const captured = completed.run.componentVersions["front-left-motor"];
     expect(captured).toBe(state.components.find(({ id }) => id === "front-left-motor")?.version);
     expect(completed.state.components.find(({ id }) => id === "front-left-motor")?.version).toBe((captured ?? 0) + 1);
     expect(completed.state.tests.find(({ id }) => id === "drivetrain-calibration")?.status).toBe("stale");
+    expect(getTestDisplay(completed.state).get(completed.run.testId)).toEqual({ status: "stale", runConflict: true });
     expect(conflictedTests(completed.state.testRuns)).toEqual(new Set(["drivetrain-calibration"]));
     expect(conflictingComponents(completed.state.testRuns)).toEqual(new Set(["front-left-motor"]));
     expect(completed.state.revision).toBe(state.revision + 1);
