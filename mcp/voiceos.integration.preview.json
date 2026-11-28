@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "tools": {
+    "list_components": { "args": { "query": "motor" }, "expectedGlanceBlocks": 2 },
+    "get_project_state": { "args": {}, "expectedGlanceBlocks": 2 },
+    "get_pending_tests": { "args": {}, "expectedGlanceBlocks": 2 },
+    "get_commit_history": { "args": { "limit": 5 }, "expectedGlanceBlocks": 2 },
+    "simulate_changes": {
+      "args": { "changes": [{ "component": "battery", "action": "replace" }] },
+      "expectedGlanceBlocks": 3
+    }
+  }
+}

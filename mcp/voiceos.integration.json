@@ -1,0 +1,340 @@
+{
+  "schemaVersion": 1,
+  "id": "com.phylo.engineering",
+  "version": "0.1.0",
+  "name": "Phylo",
+  "summary": "Voice-native version control for physical engineering: commit hardware changes and track verification validity.",
+  "description": "Engineers describe physical changes out loud. Phylo records an attributed engineering commit, versions the affected components, propagates the change through the dependency graph and marks the downstream verification tests stale. A completed test is not necessarily a currently valid test.",
+  "publisher": { "id": "pub_phylo", "name": "Phylo" },
+  "categories": ["productivity", "developer-tools"],
+  "runtime": {
+    "kind": "local-mcp",
+    "command": "bun",
+    "args": ["server.ts"]
+  },
+  "permissions": [
+    {
+      "kind": "network",
+      "domains": ["localhost", "127.0.0.1"]
+    }
+  ],
+  "auth": {
+    "kind": "apiKey",
+    "fields": [
+      {
+        "key": "PHYLO_API_TOKEN",
+        "label": "Phylo backend token",
+        "placeholder": "Leave empty for a local backend",
+        "required": false,
+        "secret": true
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "PHYLO_ENGINEER_ID",
+      "title": "Your engineer ID",
+      "description": "Every commit and test run is attributed to this identity. Find it in the Phylo dashboard roster.",
+      "type": "text",
+      "required": true
+    },
+    {
+      "name": "PHYLO_API_BASE_URL",
+      "title": "Phylo backend URL",
+      "description": "Where the Phylo Next.js app is running.",
+      "type": "text",
+      "default": "http://localhost:3000",
+      "required": false
+    },
+    {
+      "name": "PHYLO_ENGINEER_NAME",
+      "title": "Your display name",
+      "description": "Optional. Used only in spoken replies and glance cards.",
+      "type": "text",
+      "required": false
+    }
+  ],
+  "tools": [
+    {
+      "name": "list_components",
+      "title": "List components",
+      "description": "List the physical components of the robot with their IDs, categories and current versions. Use when the user asks what components exist, asks about a subsystem, or when a spoken component name is ambiguous and you need the real names before committing a change. Read-only: it never changes project state. Always resolve component names through this tool instead of guessing IDs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Optional spoken name fragment to filter on, such as \"motor\" or \"front left\". Omit to list everything."
+          },
+          "category": {
+            "type": "string",
+            "description": "Optional category filter, such as \"drivetrain\" or \"power\"."
+          }
+        }
+      },
+      "execution": { "mode": "sync" }
+    },
+    {
+      "name": "get_project_state",
+      "title": "Project status",
+      "description": "Report the current Phylo project state: revision, component count, verification status counts and which tests are running right now. Use when the user asks how the robot is doing, whether everything is valid, what the current revision is, or who is testing what. Read-only.",
+      "inputSchema": { "type": "object", "properties": {} },
+      "execution": { "mode": "sync" }
+    },
+    {
+      "name": "get_pending_tests",
+      "title": "Outstanding tests",
+      "description": "List verification tests that are not currently valid: stale tests invalidated by component changes, failed tests and never-run tests. Use when the user asks \"what tests are still outstanding\", \"what needs retesting\", \"what did my change break\" or \"what is left before we can ship\". Read-only. Includes the estimated retest minutes so you can tell the engineer how much work is left.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "statuses": {
+            "type": "array",
+            "items": { "type": "string", "enum": ["stale", "failed", "pending", "valid"] },
+            "description": "Optional status filter. Defaults to stale, failed and pending — everything that still needs work."
+          }
+        }
+      },
+      "execution": { "mode": "sync" }
+    },
+    {
+      "name": "get_commit_history",
+      "title": "Commit history",
+      "description": "Read the engineering commit history: who changed which components, when, why, and which verification tests each change invalidated. Use when the user asks \"what changed since my last shift\", \"what did [engineer] do\", \"why is this test stale\" or \"show me the recent changes\". Read-only. Filter by engineer, component or timestamp instead of fetching everything.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of commits to return, newest first. Defaults to 10."
+          },
+          "engineer": {
+            "type": "string",
+            "description": "Optional engineer name or ID to filter by. Use \"me\" for the engineer this integration is configured as."
+          },
+          "component": {
+            "type": "string",
+            "description": "Optional component name to filter by: only commits that modified it are returned."
+          },
+          "since": {
+            "type": "string",
+            "description": "Optional ISO 8601 UTC timestamp. Only commits at or after this time are returned. Use for questions about a shift or a time window."
+          }
+        }
+      },
+      "execution": { "mode": "sync" }
+    },
+    {
+      "name": "simulate_changes",
+      "title": "Simulate change",
+      "description": "Predict the impact of a hypothetical component change WITHOUT recording anything: which components and verification tests would be affected and how long retesting would take. Use for conditional or future phrasing — \"what happens if I replace the battery\", \"would that invalidate the drivetrain tests\", \"should I swap the gearbox\". This tool is read-only and never changes project state, so prefer it whenever the engineer has not actually performed the work yet. If the engineer has already made the change (past tense), use commit_changes instead.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "minItems": 1,
+            "description": "One entry per hypothetical component. Include every component the engineer mentioned so compound questions are simulated together.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "component": {
+                  "type": "string",
+                  "description": "Spoken component name or exact ID, such as \"battery\" or \"front-left motor\". Never invent an ID."
+                },
+                "action": {
+                  "type": "string",
+                  "description": "Hypothetical action, such as \"replace\" or \"rewire\". Defaults to \"replace\"."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Optional extra detail from the engineer."
+                }
+              },
+              "required": ["component"]
+            }
+          }
+        },
+        "required": ["changes"]
+      },
+      "execution": { "mode": "sync" }
+    },
+    {
+      "name": "commit_changes",
+      "title": "Record engineering commit",
+      "description": "Record a REAL engineering commit for physical work the engineer has ALREADY performed, and let Phylo mark the downstream verification tests stale. Use for completed, past-tense reports — \"I replaced the front-left motor because the bearings were damaged\", \"I swapped both front motors\", \"we re-torqued the gearbox mounts\". Put every component the engineer mentioned in one call: one commit per spoken report, however many components it touched. Do NOT use this for hypothetical or future phrasing (\"what if\", \"should I\", \"I am about to\") — use simulate_changes for those. If a component name matches more than one component, this tool records nothing and returns the candidates: ask the engineer which one they mean and call again. The commit is attributed to the engineer this integration is configured as, so never ask the engineer for an ID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 3,
+            "description": "Short summary of the work in the engineer's own words, such as \"Replaced front-left drive motor\"."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the work was done, when the engineer said it — \"bearings were damaged\". Omit if not stated; do not invent one."
+          },
+          "changes": {
+            "type": "array",
+            "minItems": 1,
+            "description": "One entry per physical component changed. A compound report such as \"I replaced both front motors\" is two entries in a single commit.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "component": {
+                  "type": "string",
+                  "description": "Spoken component name or exact ID. Never invent an ID; if unsure, call list_components first."
+                },
+                "action": {
+                  "type": "string",
+                  "description": "What was done to this component: \"replaced\", \"repaired\", \"adjusted\", \"rewired\", \"reinstalled\"."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Optional per-component detail, such as the part number fitted."
+                }
+              },
+              "required": ["component", "action"]
+            }
+          }
+        },
+        "required": ["message", "changes"]
+      },
+      "execution": { "mode": "sync" },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Record engineering commit",
+          "children": [
+            {
+              "type": "text",
+              "text": "Phylo will version the changed components and mark the downstream verification tests stale."
+            },
+            {
+              "type": "textField",
+              "label": "Commit summary",
+              "bind": "{{message}}",
+              "required": true
+            },
+            {
+              "type": "textField",
+              "label": "Reason",
+              "bind": "{{reason}}",
+              "multiline": true
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                { "role": "confirm", "label": "Record commit" },
+                { "role": "cancel", "label": "Discard" }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "start_test",
+      "title": "Start verification test",
+      "description": "Start a verification test run and snapshot the component versions it depends on, so Phylo can detect later hardware changes that invalidate the result. Use when the engineer says they are beginning a test — \"start drivetrain calibration\", \"I am running the arm repeatability test now\". This records real state. Do not use it to ask what tests exist (get_pending_tests) or to report an outcome (complete_test). The run is attributed to the configured engineer.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "test": {
+            "type": "string",
+            "description": "Spoken verification test name or exact ID, such as \"drivetrain calibration\". Never invent an ID."
+          }
+        },
+        "required": ["test"]
+      },
+      "execution": { "mode": "sync" },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Start verification test",
+          "children": [
+            {
+              "type": "text",
+              "text": "Phylo will snapshot the component versions this test depends on."
+            },
+            { "type": "textField", "label": "Test", "bind": "{{test}}", "required": true }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                { "role": "confirm", "label": "Start test" },
+                { "role": "cancel", "label": "Cancel" }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "complete_test",
+      "title": "Complete verification test",
+      "description": "Report the outcome of a verification test the engineer started, and let Phylo check whether any component it depends on changed mid-run. Use when the engineer reports a result — \"the drivetrain calibration passed\", \"arm repeatability failed\", \"that test is done, it passed\". Resolve the run from the test name; only pass run_id if the engineer gave one or an earlier tool returned one. Phylo may answer that the run CONFLICTS: the result is kept but is not valid for the current hardware configuration, and you must tell the engineer that rather than report a clean pass.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": ["passed", "failed"],
+            "description": "The outcome the engineer reported. Never assume a pass if they did not say so."
+          },
+          "test": {
+            "type": "string",
+            "description": "Spoken verification test name, such as \"drivetrain calibration\". Omit only when run_id is given."
+          },
+          "run_id": {
+            "type": "string",
+            "description": "Exact run ID, when the engineer or a previous tool result supplied one."
+          }
+        },
+        "required": ["result"]
+      },
+      "execution": { "mode": "sync" },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Record test result",
+          "children": [
+            {
+              "type": "text",
+              "text": "Phylo keeps the result in history and flags it if a relevant component changed during the run."
+            },
+            {
+              "type": "select",
+              "label": "Result",
+              "bind": "{{result}}",
+              "required": true,
+              "options": [
+                { "label": "Passed", "value": "passed" },
+                { "label": "Failed", "value": "failed" }
+              ]
+            },
+            { "type": "textField", "label": "Test", "bind": "{{test}}" }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                { "role": "confirm", "label": "Record result" },
+                { "role": "cancel", "label": "Cancel" }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -26,6 +26,7 @@
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "next start",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:seed": "tsx --env-file-if-exists=.env.local supabase/seed.mts"
   }
 }
