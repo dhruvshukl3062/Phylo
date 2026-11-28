@@ -1,114 +1,148 @@
-import type { ComponentChange, Engineer, EngineeringCommit, ProjectState, SimulationResult, TestRun } from "../../types";
+import type { ComponentVersions, ProjectState, SimulationResult, TestResult, TestRun } from "../../types";
+import type { PreviewEngine } from "./preview-engine";
 
-const engineers: Engineer[] = [
-  { id: "preview-maya", name: "Maya Chen", role: "Mechanical engineer" },
-  { id: "preview-noah", name: "Noah Patel", role: "Verification engineer" },
-];
+// Temporary, preview-only snapshots. The handoff specifies the IDs, counts, and
+// three outcomes. Edge wiring, initial versions, and per-test timings here are illustrative.
+const components = [
+  ["front-left-motor", "Front-left motor", "Actuation", 3, "Left drive motor mounted on the front axle."],
+  ["front-right-motor", "Front-right motor", "Actuation", 2, "Right drive motor mounted on the front axle."],
+  ["motor-controller", "Motor controller", "Electronics", 4, "Commands the two tracked drive motors."],
+  ["drivetrain", "Drivetrain", "Subsystem", 6, "Transfers motor torque to the wheels."],
+  ["wheel-encoder", "Wheel encoder", "Sensor", 2, "Measures wheel motion for odometry."],
+  ["battery", "Battery", "Power", 2, "Supplies the robot's electrical system."],
+  ["power-distribution", "Power distribution", "Power", 2, "Routes power to the robot's controllers."],
+  ["imu", "IMU", "Sensor", 2, "Measures chassis acceleration and angular velocity."],
+  ["lidar", "LiDAR", "Sensor", 1, "Measures range around the robot."],
+  ["camera", "Camera", "Sensor", 1, "Provides front-facing visual input."],
+  ["navigation", "Navigation", "Subsystem", 4, "Combines sensor and drivetrain inputs for localization."],
+  ["robotic-arm", "Robotic arm", "Subsystem", 3, "Positions the gripper relative to the chassis."],
+  ["arm-controller", "Arm controller", "Electronics", 2, "Commands the arm actuators."],
+  ["gripper", "Gripper", "Actuation", 2, "Grasps and retains game pieces."],
+  ["chassis", "Chassis", "Structure", 3, "Supports the drivetrain, sensor mounts, and arm."],
+  ["safety-controller", "Safety controller", "Electronics", 2, "Coordinates the emergency stop."],
+] as const;
 
-export const initialState: ProjectState = {
-  revision: 0,
-  stateVersion: 0,
-  engineers,
-  components: [
-    { id: "motor-fl", name: "Front-left motor", category: "Drive motor", version: 3, description: "Drives the front-left wheel through the reduction stage." },
-    { id: "motor-fr", name: "Front-right motor", category: "Drive motor", version: 2, description: "Drives the front-right wheel through the reduction stage." },
-    { id: "motor-rl", name: "Rear-left motor", category: "Drive motor", version: 2, description: "Rear-left drive module and wheel encoder assembly." },
-    { id: "motor-rr", name: "Rear-right motor", category: "Drive motor", version: 2, description: "Rear-right drive module and wheel encoder assembly." },
-    { id: "drive-controller", name: "Motor controller", category: "Electronics", version: 4, description: "Motor command and encoder feedback interface." },
-    { id: "battery", name: "Battery pack", category: "Power", version: 1, description: "Removable central power pack retained by two cross-straps." },
-    { id: "imu", name: "IMU sensor", category: "Sensor", version: 2, description: "Chassis-mounted inertial sensor used during drive calibration." },
-    { id: "arm", name: "Robotic arm", category: "Mechanism", version: 2, description: "Pivoting manipulator with a front-mounted gripper." },
-    { id: "power-distribution", name: "Power distribution", category: "Subsystem", version: 3, description: "Power bus and distribution electronics." },
-    { id: "drivetrain", name: "Drivetrain", category: "Subsystem", version: 6, description: "Four-wheel motion assembly and its control inputs." },
+const testDefinitions = [
+  ["motor-controller-check", "Motor controller check", 6, "motor-controller"],
+  ["drivetrain-calibration", "Drivetrain calibration", 10, "drivetrain"],
+  ["power-integrity", "Power integrity", 7, "power-distribution"],
+  ["imu-calibration", "IMU calibration", 4, "imu"],
+  ["lidar-alignment", "LiDAR alignment", 5, "lidar"],
+  ["camera-calibration", "Camera calibration", 5, "camera"],
+  ["navigation-localization", "Navigation localization", 9, "navigation"],
+  ["arm-repeatability", "Arm repeatability", 8, "robotic-arm"],
+  ["gripper-retention", "Gripper retention", 5, "gripper"],
+  ["emergency-stop-check", "Emergency stop check", 5, "safety-controller"],
+] as const;
+
+const componentConnections = [
+  ["battery", "power-distribution"],
+  ["power-distribution", "motor-controller"], ["power-distribution", "arm-controller"],
+  ["power-distribution", "safety-controller"],
+  ["motor-controller", "front-left-motor"], ["motor-controller", "front-right-motor"],
+  ["front-left-motor", "drivetrain"], ["front-right-motor", "drivetrain"],
+  ["wheel-encoder", "drivetrain"], ["wheel-encoder", "navigation"],
+  ["chassis", "drivetrain"], ["chassis", "robotic-arm"],
+  ["drivetrain", "navigation"], ["imu", "navigation"], ["lidar", "navigation"], ["camera", "navigation"],
+  ["arm-controller", "robotic-arm"], ["safety-controller", "robotic-arm"],
+  ["robotic-arm", "gripper"],
+] as const;
+
+const calibrationParts = ["drivetrain", "front-left-motor", "front-right-motor", "motor-controller", "wheel-encoder"];
+const motorAffectedComponents = ["front-left-motor", "drivetrain", "navigation"];
+const motorAffectedTests = ["drivetrain-calibration", "navigation-localization"];
+
+const batteryImpact: SimulationResult = {
+  affectedComponentIds: [
+    "battery", "power-distribution", "motor-controller", "front-left-motor", "front-right-motor",
+    "drivetrain", "navigation", "arm-controller", "robotic-arm", "gripper", "safety-controller",
   ],
-  dependencies: [
-    { source: "motor-fl", target: "drivetrain" },
-    { source: "motor-fr", target: "drivetrain" },
-    { source: "motor-rl", target: "drivetrain" },
-    { source: "motor-rr", target: "drivetrain" },
-    { source: "imu", target: "drivetrain" },
-    { source: "battery", target: "power-distribution" },
-    { source: "drive-controller", target: "power-distribution" },
-    { source: "power-distribution", target: "drivetrain" },
-    { source: "drivetrain", target: "drive-calibration" },
-    { source: "drivetrain", target: "traction-test" },
-    { source: "power-distribution", target: "load-test" },
-    { source: "arm", target: "grip-test" },
+  affectedTestIds: [
+    "power-integrity", "motor-controller-check", "drivetrain-calibration", "navigation-localization",
+    "arm-repeatability", "gripper-retention", "emergency-stop-check",
   ],
-  tests: [
-    { id: "drive-calibration", name: "Drive calibration", description: "Checks straight-line drive and heading calibration.", status: "valid", durationMinutes: 8, verifiedVersions: { "motor-fl": 3, "motor-fr": 2, "motor-rl": 2, "motor-rr": 2, "drive-controller": 4, battery: 1, imu: 2, "power-distribution": 3, drivetrain: 6 } },
-    { id: "traction-test", name: "Traction check", description: "Checks wheel response under load.", status: "valid", durationMinutes: 5, verifiedVersions: { "motor-fl": 3, "motor-fr": 2, "motor-rl": 2, "motor-rr": 2, "drive-controller": 4, battery: 1, imu: 2, "power-distribution": 3, drivetrain: 6 } },
-    { id: "load-test", name: "Power load check", description: "Checks the power path under representative load.", status: "valid", durationMinutes: 6, verifiedVersions: { battery: 1, "drive-controller": 4, "power-distribution": 3 } },
-    { id: "grip-test", name: "Grip retention", description: "Checks whether the manipulator retains a game piece.", status: "valid", durationMinutes: 4, verifiedVersions: { arm: 2 } },
+  estimatedRetestMinutes: 50,
+  dependencyPaths: [
+    ["battery", "power-distribution", "power-integrity"],
+    ["battery", "power-distribution", "motor-controller", "motor-controller-check"],
+    ["battery", "power-distribution", "motor-controller", "front-left-motor", "drivetrain", "drivetrain-calibration"],
+    ["battery", "power-distribution", "motor-controller", "front-left-motor", "drivetrain", "navigation", "navigation-localization"],
+    ["battery", "power-distribution", "arm-controller", "robotic-arm", "arm-repeatability"],
+    ["battery", "power-distribution", "arm-controller", "robotic-arm", "gripper", "gripper-retention"],
+    ["battery", "power-distribution", "safety-controller", "emergency-stop-check"],
   ],
-  testRuns: [],
-  commits: [],
 };
 
-const driveTests = ["drive-calibration", "traction-test"];
+function versions(state: Pick<ProjectState, "components">, ids: readonly string[]): ComponentVersions {
+  return Object.fromEntries(state.components.filter(({ id }) => ids.includes(id)).map(({ id, version }) => [id, version]));
+}
 
-const scenarios = {
-  motor: {
-    message: "Replace the front-left motor",
-    changes: [{ componentId: "motor-fl", action: "replace" }],
-    affectedComponentIds: ["motor-fl", "drivetrain"],
-    affectedTestIds: driveTests,
-  },
-  multiple: {
-    message: "Replace battery pack and recalibrate IMU",
-    changes: [{ componentId: "battery", action: "replace" }, { componentId: "imu", action: "recalibrate" }],
-    affectedComponentIds: ["battery", "imu", "power-distribution", "drivetrain"],
-    affectedTestIds: ["load-test", ...driveTests],
-  },
-  propagation: {
-    message: "Update the drive motor controller",
-    changes: [{ componentId: "drive-controller", action: "update" }],
-    affectedComponentIds: ["drive-controller", "power-distribution", "drivetrain"],
-    affectedTestIds: ["load-test", ...driveTests],
-  },
-} satisfies Record<string, { message: string; changes: ComponentChange[]; affectedComponentIds: string[]; affectedTestIds: string[] }>;
+type FixtureCompletedRun = TestRun & { result: TestResult };
 
-export const armSimulation: SimulationResult = {
-  affectedComponentIds: ["arm"],
-  affectedTestIds: ["grip-test"],
-  estimatedRetestMinutes: 4,
-  dependencyPaths: [["arm", "grip-test"]],
+export const fixtureEngine: PreviewEngine = {
+  createInitialProjectState() {
+    const parts = components.map(([id, name, category, version, description]) => ({ id, name, category, version, description }));
+    return {
+      revision: 0, stateVersion: 0, components: parts,
+      engineers: [
+        { id: "engineer-alex", name: "Alex", role: "Mechanical engineer" },
+        { id: "engineer-priya", name: "Priya", role: "Verification engineer" },
+      ],
+      dependencies: [
+        ...componentConnections.map(([source, target]) => ({ source, target })),
+        ...testDefinitions.map(([target, , , source]) => ({ source, target })),
+      ],
+      tests: testDefinitions.map(([id, name, durationMinutes, source]) => ({
+        id, name, durationMinutes, description: name, status: "valid",
+        verifiedVersions: versions({ components: parts }, id === "drivetrain-calibration" ? calibrationParts : [source]),
+      })),
+      commits: [], testRuns: [],
+    };
+  },
+  applyCommit(state, request, context) {
+    const author = state.engineers.find(({ id }) => id === request.engineerId);
+    if (!author) throw new Error("Missing fixture engineer");
+    const revision = state.revision + 1;
+    const components = state.components.map((part) => (
+      part.id === "front-left-motor" ? { ...part, version: part.version + 1 } : part
+    ));
+    const commit = {
+      id: context.id, revision, author, message: request.message, timestamp: context.timestamp,
+      changes: request.changes, affectedComponentIds: [...motorAffectedComponents], affectedTestIds: [...motorAffectedTests],
+      beforeVersions: versions(state, ["front-left-motor"]),
+      afterVersions: versions({ components }, ["front-left-motor"]),
+    };
+    return {
+      commit,
+      state: {
+        ...state, revision, stateVersion: state.stateVersion + 1, components, commits: [...state.commits, commit],
+        tests: state.tests.map((test) => motorAffectedTests.includes(test.id) ? { ...test, status: "stale" } : test),
+      },
+    };
+  },
+  simulateCommit() {
+    return structuredClone(batteryImpact);
+  },
+  startTest(state, request, context) {
+    const run: TestRun = {
+      id: context.id, testId: request.testId, engineerId: request.engineerId,
+      startedAt: context.timestamp, status: "running", componentVersions: versions(state, calibrationParts),
+    };
+    return { run, state: { ...state, stateVersion: state.stateVersion + 1, testRuns: [...state.testRuns, run] } };
+  },
+  completeTest(state, request, context) {
+    const started = state.testRuns.find(({ id }) => id === request.runId);
+    if (!started) throw new Error("Missing fixture test run");
+    const run: FixtureCompletedRun = {
+      ...started, completedAt: context.timestamp, status: "conflict",
+      conflictingComponentIds: ["front-left-motor"], result: request.result,
+    };
+    return {
+      run,
+      state: { ...state, stateVersion: state.stateVersion + 1, testRuns: state.testRuns.map((item) => item.id === run.id ? run : item) },
+    };
+  },
+  getReportedTestResult(run) {
+    return "result" in run && (run.result === "passed" || run.result === "failed") ? run.result : undefined;
+  },
 };
-
-// Local fixture assembly only. Each scenario supplies its impact and expected statuses explicitly.
-export function fixtureCommit(state: ProjectState, scenario: keyof typeof scenarios, timestamp: string): ProjectState {
-  const { changes, affectedTestIds, affectedComponentIds, message } = scenarios[scenario];
-  const changed = new Set(changes.map(({ componentId }) => componentId));
-  const revision = state.revision + 1;
-  const components = state.components.map((part) => changed.has(part.id) ? { ...part, version: part.version + 1 } : part);
-  const commit: EngineeringCommit = {
-    id: `preview-commit-${revision}`, revision, author: engineers[0], message, timestamp,
-    changes, affectedComponentIds, affectedTestIds,
-    beforeVersions: Object.fromEntries(state.components.filter(({ id }) => changed.has(id)).map(({ id, version }) => [id, version])),
-    afterVersions: Object.fromEntries(components.filter(({ id }) => changed.has(id)).map(({ id, version }) => [id, version])),
-  };
-
-  return {
-    ...state, revision, stateVersion: state.stateVersion + 1, components,
-    tests: state.tests.map((test) => affectedTestIds.includes(test.id) ? { ...test, status: "stale" } : test),
-    commits: [...state.commits, commit],
-  };
-}
-
-export function fixtureConflict(state: ProjectState, startedAt: number) {
-  const [started, committed, completed] = [0, 650, 1850].map((offset) => new Date(startedAt + offset).toISOString());
-  const relevant = new Set(Object.keys(initialState.tests[0].verifiedVersions));
-  const run: TestRun = {
-    id: `preview-run-${state.stateVersion + 1}`, testId: "drive-calibration", engineerId: engineers[1].id,
-    startedAt: started, status: "running",
-    componentVersions: Object.fromEntries(state.components.filter(({ id }) => relevant.has(id)).map(({ id, version }) => [id, version])),
-  };
-  const running: ProjectState = { ...state, stateVersion: state.stateVersion + 1, testRuns: [...state.testRuns, run] };
-  const motorChanged = fixtureCommit(running, "motor", committed);
-  const conflict: ProjectState = {
-    ...motorChanged, stateVersion: motorChanged.stateVersion + 1,
-    testRuns: [...state.testRuns, { ...run, completedAt: completed, status: "conflict", conflictingComponentIds: ["motor-fl"] }],
-  };
-
-  return { running, motorChanged, conflict };
-}

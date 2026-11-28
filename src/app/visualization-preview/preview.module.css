@@ -81,3 +81,38 @@
   .metrics dd { font-size: 14px; }
   .actions button { font-size: 11px; }
 }
+
+.conflictReport {
+  display: grid;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border: 1px solid #593b4c;
+  border-radius: 7px;
+  background: #231c2b;
+  color: #d4c8d9;
+  font-size: 11px;
+}
+
+.conflictSummary,
+.versionDiff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 12px;
+}
+
+.conflictSummary strong,
+.versionDiff strong { color: #f0e7f3; }
+.conflictSummary b {
+  display: inline-block;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #394351;
+  color: #dce8f4;
+  text-transform: capitalize;
+}
+.conflictSummary b[data-result="conflict"], .conflictSummary b[data-result="failed"] { color: #ffb4bd; background: #4c303c; }
+.conflictSummary b[data-result="passed"], .conflictSummary b[data-result="valid"] { color: #9be4c5; background: #223d39; }
+.conflictSummary b[data-result="stale"] { color: #f4cd9a; background: #453b35; }
+.versionDiff span { font: 10px ui-monospace, monospace; }

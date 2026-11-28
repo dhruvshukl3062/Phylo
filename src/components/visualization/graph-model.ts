@@ -29,10 +29,27 @@ export function edgeId(source: string, target: string): string {
   return JSON.stringify([source, target]);
 }
 
+export function neighborsOf(edges: Dependency[], id: string): Set<string> {
+  const neighbors = new Set([id]);
+  for (const { source, target } of edges) {
+    if (source === id) neighbors.add(target);
+    if (target === id) neighbors.add(source);
+  }
+  return neighbors;
+}
+
+export function focusTopologyKey(key: string, ids: ReadonlySet<string>): string {
+  const { nodeIds, edges }: Topology = JSON.parse(key);
+  return JSON.stringify({
+    nodeIds: nodeIds.filter((id) => ids.has(id)),
+    edges: edges.filter(({ source, target }) => ids.has(source) && ids.has(target)),
+  });
+}
+
 export function layoutTopology(key: string) {
   const { nodeIds, edges }: Topology = JSON.parse(key);
   const graph = new Graph()
-    .setGraph({ rankdir: "LR", nodesep: 14, ranksep: 63, marginx: 4, marginy: 4 })
+    .setGraph({ rankdir: "LR", nodesep: 13, ranksep: 48, marginx: 4, marginy: 4 })
     .setDefaultEdgeLabel(() => ({}));
 
   for (const id of nodeIds) graph.setNode(id, { width: NODE_WIDTH, height: NODE_HEIGHT });

@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Background, BaseEdge, Handle, MarkerType, Position, ReactFlow, getBezierPath, useReactFlow,
+  Background, BaseEdge, Handle, MarkerType, Position, ReactFlow, getBezierPath, useReactFlow, useViewport,
   type Edge, type EdgeProps, type FitViewOptions, type Node, type NodeProps,
 } from "@xyflow/react";
 import { Box, Check, ChevronRight, CircleDashed, Crosshair, FlaskConical, Layers3, Minus, Plus, TriangleAlert, X } from "lucide-react";
@@ -11,28 +11,30 @@ import "@xyflow/react/dist/style.css";
 
 import type { EngineeringCommit, ProjectState, VerificationStatus } from "../../types";
 import {
-  NODE_HEIGHT, NODE_WIDTH, conflictedTests, edgeId, getPropagation, isSubsystem,
-  latestCommit, layoutTopology, topologyKey,
+  NODE_HEIGHT, NODE_WIDTH, conflictedTests, edgeId, focusTopologyKey, getPropagation, isSubsystem,
+  latestCommit, layoutTopology, neighborsOf, topologyKey,
 } from "./graph-model";
 import { useNodeSelection, type VisualizationProps } from "./interaction";
 import styles from "./visualization.module.css";
-
-type DisplayStatus = VerificationStatus | "conflict";
 
 const statusDetails = {
   valid: { label: "Valid", Icon: Check },
   stale: { label: "Stale", Icon: TriangleAlert },
   failed: { label: "Failed", Icon: X },
   pending: { label: "Pending", Icon: CircleDashed },
-  conflict: { label: "Conflict", Icon: TriangleAlert },
-} satisfies Record<DisplayStatus, { label: string; Icon: typeof Check }>;
+} satisfies Record<VerificationStatus, { label: string; Icon: typeof Check }>;
+
+const scopes = [
+  { id: "all", label: "Overview" }, { id: "impact", label: "Impact" }, { id: "selection", label: "Selection" },
+] as const;
+type GraphScope = typeof scopes[number]["id"];
 
 type CardData = {
   name: string;
   detail: string;
   kind: "component" | "subsystem" | "test";
-  status?: DisplayStatus;
-  actualStatus?: VerificationStatus;
+  status?: VerificationStatus;
+  runConflict?: boolean;
   selection: boolean;
   impact?: "modified" | "affected";
   hypothetical: boolean;
@@ -45,14 +47,13 @@ type GraphEdge = Edge<{ impact?: "committed" | "hypothetical"; pulseKey?: string
 
 const cardIcons = { component: Box, subsystem: Layers3, test: FlaskConical };
 const fitOptions = {
-  padding: { top: "22px", right: "20px", bottom: "49px", left: "20px" },
+  padding: { top: "52px", right: "20px", bottom: "49px", left: "20px" },
   maxZoom: 1.15,
 } satisfies FitViewOptions;
 
 function EngineeringNode({ data, id }: NodeProps<GraphNode>) {
   const Icon = cardIcons[data.kind];
   const status = data.status && statusDetails[data.status];
-  const hasConflict = data.status === "conflict";
 
   return (
     <>
@@ -64,9 +65,10 @@ function EngineeringNode({ data, id }: NodeProps<GraphNode>) {
         data-impact={data.impact}
         data-hypothetical={data.hypothetical}
         data-status={data.status}
+        data-conflict={data.runConflict || undefined}
         aria-pressed={data.selection}
-        aria-label={[data.name, data.detail, status?.label, data.impact, data.hypothetical ? "What-if impact" : ""].filter(Boolean).join(", ")}
-        title={`${data.name} · ${data.detail}${status ? ` · ${status.label}` : ""}`}
+        aria-label={[data.name, data.detail, status?.label, data.runConflict ? "Conflicting test run" : "", data.impact, data.hypothetical ? "What-if impact" : ""].filter(Boolean).join(", ")}
+        title={`${data.name} · ${data.detail}${status ? ` · ${status.label}` : ""}${data.runConflict ? " · Conflicting test run" : ""}`}
         onClick={() => data.select(id)}
       >
         {data.pulseKey && (
@@ -79,7 +81,7 @@ function EngineeringNode({ data, id }: NodeProps<GraphNode>) {
           {status ? (
             <span className={styles.nodeMeta}>
               <span className={styles.status} data-status={data.status}><status.Icon size={11} aria-hidden="true" />{status.label}</span>
-              <span className={styles.testDetail}>{hasConflict ? data.actualStatus : data.detail}</span>
+              {data.runConflict ? <span className={styles.conflictBadge}><TriangleAlert size={10} aria-hidden="true" />Conflict</span> : data.detail}
             </span>
           ) : <span className={styles.nodeMeta}>{data.detail}</span>}
         </span>
@@ -114,8 +116,19 @@ function DependencyEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition
 const nodeTypes = { engineering: EngineeringNode };
 const edgeTypes = { dependency: DependencyEdge };
 
-function GraphControls({ container }: { container: RefObject<HTMLDivElement | null> }) {
+function GraphControls({ container, viewKey }: { container: RefObject<HTMLDivElement | null>; viewKey: string }) {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
+  const { zoom } = useViewport();
+  const fittedKey = useRef(viewKey);
+
+  useEffect(() => {
+    if (viewKey === fittedKey.current) return;
+    const frame = requestAnimationFrame(() => {
+      fittedKey.current = viewKey;
+      void fitView(fitOptions);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [fitView, viewKey]);
 
   useEffect(() => {
     const graph = container.current;
@@ -139,6 +152,7 @@ function GraphControls({ container }: { container: RefObject<HTMLDivElement | nu
   return (
     <div className={`${styles.controls} nopan nowheel`} aria-label="Graph viewport controls" role="group">
       <button type="button" onClick={() => void zoomOut({ duration: 180 })} title="Zoom out" aria-label="Zoom out"><Minus size={15} /></button>
+      <span className={styles.zoomPercent} aria-label={`Zoom ${Math.round(zoom * 100)} percent`}>{Math.round(zoom * 100)}%</span>
       <button type="button" onClick={() => void zoomIn({ duration: 180 })} title="Zoom in" aria-label="Zoom in"><Plus size={15} /></button>
       <button type="button" onClick={() => void fitView({ ...fitOptions, duration: 300 })} title="Fit to view" aria-label="Fit to view"><Crosshair size={16} /></button>
     </div>
@@ -184,8 +198,7 @@ function usePropagationTimeline(state: ProjectState, commit: EngineeringCommit |
 function testDisplay(state: ProjectState) {
   const conflictIds = conflictedTests(state.testRuns);
   return new Map(state.tests.map(({ id, status }) => [id, {
-    display: conflictIds.has(id) ? "conflict" as const : status,
-    status,
+    status, runConflict: conflictIds.has(id),
   }]));
 }
 
@@ -193,16 +206,25 @@ export function DependencyGraph(props: VisualizationProps) {
   const { state, highlightedNodeIds } = props;
   const container = useRef<HTMLDivElement>(null);
   const { selectedId, select } = useNodeSelection(props);
+  const [scope, setScope] = useState<GraphScope>("all");
   const key = topologyKey(state);
-  const { edges: topology, positions } = useMemo(() => layoutTopology(key), [key]);
+  const overview = useMemo(() => layoutTopology(key), [key]);
   const commit = useMemo(() => latestCommit(state), [state]);
-  const propagation = useMemo(() => getPropagation(topology, commit), [commit, topology]);
+  const propagation = useMemo(() => getPropagation(overview.edges, commit), [commit, overview.edges]);
   const timeline = usePropagationTimeline(state, commit, propagation.lastStage);
   const simulated = new Set(highlightedNodeIds);
+  const impactIds = new Set([...(simulated.size ? simulated : propagation.nodeStages.keys())]
+    .filter((id) => overview.positions.has(id)));
+  const selectedIds = selectedId && overview.positions.has(selectedId) ? neighborsOf(overview.edges, selectedId) : undefined;
+  const canFocus = { all: true, impact: impactIds.size > 0, selection: !!selectedIds };
+  const activeScope = canFocus[scope] ? scope : "all";
+  const focusIds = activeScope === "impact" ? impactIds : activeScope === "selection" ? selectedIds : undefined;
+  const viewKey = focusIds ? focusTopologyKey(key, focusIds) : key;
+  const { edges: topology, positions } = useMemo(() => viewKey === key ? overview : layoutTopology(viewKey), [key, overview, viewKey]);
   const currentTests = useMemo(() => testDisplay(state), [state]);
   const priorTests = useMemo(() => timeline.from && testDisplay(timeline.from), [timeline.from]);
 
-  function node(id: string, data: Pick<CardData, "kind" | "name" | "detail" | "status" | "actualStatus">): GraphNode {
+  function node(id: string, data: Pick<CardData, "kind" | "name" | "detail" | "status" | "runConflict">): GraphNode {
     const stage = propagation.nodeStages.get(id);
     const arrived = stage !== undefined && stage <= timeline.phase;
     return {
@@ -226,10 +248,10 @@ export function DependencyGraph(props: VisualizationProps) {
       const verification = before ?? currentTests.get(id);
       return node(id, {
         kind: "test", name, detail: `${durationMinutes} min`,
-        status: verification?.display, actualStatus: verification?.status,
+        status: verification?.status, runConflict: verification?.runConflict,
       });
     }),
-  ];
+  ].filter(({ id }) => positions.has(id));
 
   const edges: GraphEdge[] = topology.map(({ source, target }) => {
     const id = edgeId(source, target);
@@ -252,10 +274,15 @@ export function DependencyGraph(props: VisualizationProps) {
       {nodes.length ? (
         <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
           nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}
-          proOptions={{ hideAttribution: true }} minZoom={0.25} maxZoom={2}
+          proOptions={{ hideAttribution: true }} minZoom={0.12} maxZoom={2}
           fitView fitViewOptions={fitOptions} preventScrolling={false} zoomOnScroll={false}>
           <Background gap={20} size={1} color="#28374a" />
-          <GraphControls container={container} />
+          <GraphControls container={container} viewKey={viewKey} />
+          <div role="group" aria-label="Graph focus" className={`${styles.graphModes} nopan nowheel`}>
+            {scopes.map(({ id, label }) => (
+              <button key={id} type="button" disabled={!canFocus[id]} aria-pressed={activeScope === id} onClick={() => setScope(id)}>{label}</button>
+            ))}
+          </div>
         </ReactFlow>
       ) : <div className={styles.emptyGraph}>No components or verification tests</div>}
       <div className={styles.graphHint} aria-hidden="true">Upstream <ChevronRight size={12} /> Downstream</div>

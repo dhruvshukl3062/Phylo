@@ -97,7 +97,7 @@
 .node[data-kind="test"] { --node-accent: var(--status-color, #a5b1c4); background: linear-gradient(145deg, #1b2434, #151e2d); }
 .node[data-status="valid"], .status[data-status="valid"] { --status-color: #78dcb4; }
 .node[data-status="stale"], .status[data-status="stale"] { --status-color: #f1c282; }
-.node[data-status="failed"], .node[data-status="conflict"], .status[data-status="failed"], .status[data-status="conflict"] { --status-color: #ff9fa1; }
+.node[data-status="failed"], .status[data-status="failed"] { --status-color: #ff9fa1; }
 .node[data-status="pending"], .status[data-status="pending"] { --status-color: #a5b1c4; }
 
 .node[data-impact="modified"] { --node-accent: var(--blue); --node-border: #598ecd; background: linear-gradient(145deg, #233e60, #172b46); }
@@ -119,9 +119,18 @@
 }
 
 .nodeCopy { display: grid; gap: 4px; min-width: 0; }
-.nodeName { overflow: hidden; color: #eaf1fb; font-size: 13px; font-weight: 650; line-height: 1.13; white-space: nowrap; text-overflow: ellipsis; }
+.nodeName {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: #eaf1fb;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.13;
+}
 .nodeMeta { display: flex; gap: 5px; align-items: center; color: #a3b2c9; font: 10px/1.15 ui-monospace, monospace; white-space: nowrap; }
-.node[data-status="conflict"] .testDetail { text-transform: capitalize; }
 .status { display: inline-flex; align-items: center; gap: 3px; padding: 2px 4px; border-radius: 3px; background: color-mix(in srgb, var(--status-color) 13%, transparent); color: var(--status-color); }
 .status svg { flex: 0 0 auto; }
 
@@ -176,3 +185,141 @@
   .node, .regionPlate { transition: none; }
   .nodePulse, .edgePulse { display: none; }
 }
+
+.robotToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #131d2b;
+}
+
+.modeButtons,
+.graphModes {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #34435a;
+  border-radius: 7px;
+  background: #131d2c;
+}
+
+.modeButtons button,
+.graphModes button {
+  padding: 3px 8px;
+  border-radius: 4px;
+  color: #a8bad3;
+  font: 11px/1.35 ui-monospace, monospace;
+  cursor: pointer;
+}
+
+.modeButtons button:hover,
+.graphModes button:not(:disabled):hover { color: #eff6ff; background: #243751; }
+.modeButtons button[aria-pressed="true"],
+.graphModes button[aria-pressed="true"] { background: #293e5c; color: #d9eaff; }
+.graphModes button:disabled { opacity: .38; cursor: default; }
+
+.robotToolbar select {
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 7px;
+  border: 1px solid #3a4c66;
+  border-radius: 5px;
+  background: #172438;
+  color: #c7d7ed;
+  font-size: 11px;
+}
+
+.navigationOutline {
+  fill: none;
+  stroke: #769ab4;
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  opacity: .6;
+  pointer-events: none;
+}
+
+[data-selected="true"] > .navigationOutline,
+[data-hovered="true"] > .navigationOutline { stroke: #90c9e9; opacity: 1; }
+[data-hypothetical="true"] > .navigationOutline { stroke: #c0a5ff; opacity: 1; }
+.robotRegion[data-affected="true"]:not([data-modified="true"]):not([data-hypothetical="true"]) .regionPlate {
+  fill: #2b4360;
+  stroke: #7098c8;
+}
+.robotRegion[data-related="true"] .regionPlate {
+  stroke: #9fd1da;
+  stroke-width: 1.7;
+}
+.robotRegion[data-related="true"][data-hypothetical="true"] .regionPlate { stroke: #c0a5ff; }
+
+.orbit {
+  position: relative;
+  display: grid;
+  align-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 275px;
+  overflow: hidden;
+}
+
+.orbitScene {
+  width: 100%;
+  max-width: 535px;
+  margin: 0 auto;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.orbitScene:active { cursor: grabbing; }
+
+.orbitFace {
+  --face-color: var(--face-palette);
+  fill: color-mix(in srgb, var(--face-color), #0d1727 var(--face-shade));
+  stroke: #94aec273;
+  stroke-width: .55;
+  stroke-linejoin: round;
+}
+.orbitFace[data-robot-part], .orbitNavigation { cursor: pointer; }
+.orbitFace[data-affected="true"] { --face-color: #779ecb; stroke: #8bbaf3; }
+.orbitFace[data-related="true"] { stroke: #99d2de; stroke-width: 1.55; }
+.orbitFace[data-modified="true"] { --face-color: #487fc0; stroke: #a4ccfc; stroke-width: 1.25; }
+.orbitFace[data-hypothetical="true"] { --face-color: #876abb; stroke: #c9b5f7; stroke-dasharray: 3 2; stroke-width: 1.3; }
+.orbitFace[data-selected="true"], .orbitFace[data-hovered="true"] { stroke: #d2eaff; stroke-width: 1.45; }
+.orbitFace[data-hypothetical="true"][data-selected="true"] { stroke: #e7d6ff; }
+.orbitNavigation[data-affected="true"] .regionPlate { fill: #2b4360; stroke: #88b2e7; }
+.orbitNavigation[data-hypothetical="true"] .regionPlate { fill: #42365c; stroke: #c0a5ff; stroke-dasharray: 3 2; }
+.orbitNavigation[data-selected="true"] .regionPlate { stroke: #b8d8ff; stroke-width: 1.5; }
+
+.orbitControls {
+  position: absolute;
+  bottom: 9px;
+  left: 10px;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid #374a65;
+  border-radius: 7px;
+  background: #142136e8;
+}
+
+.orbitControls button {
+  display: grid;
+  min-width: 25px;
+  min-height: 25px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 4px;
+  color: #b8cde8;
+  font-size: 10px;
+  cursor: pointer;
+}
+.orbitControls button:hover:not(:disabled) { background: #283d5a; color: #f0f7ff; }
+.orbitControls button:disabled { opacity: .4; cursor: default; }
+
+.graphModes { position: absolute; top: 12px; left: 13px; z-index: 5; }
+.zoomPercent { align-self: center; padding: 0 5px; color: #a8bad3; font: 10px ui-monospace, monospace; }
+.conflictBadge { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px; border-radius: 3px; background: #ef829826; color: #ffadb1; }
+.node[data-conflict="true"] { --node-accent: #ff9fa1; }
