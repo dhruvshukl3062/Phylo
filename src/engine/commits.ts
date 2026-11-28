@@ -37,6 +37,7 @@ export function applyCommit(
     author: { ...author },
     message: request.message,
     ...(request.reason !== undefined ? { reason: request.reason } : {}),
+    ...(request.source !== undefined ? { source: request.source } : {}),
     timestamp: context.timestamp,
     changes: request.changes.map((change) => ({ ...change })),
     ...impact,

@@ -117,6 +117,7 @@ export function registerCommitChanges(server: McpServer, context: ToolContext): 
           engineerId: engineer.id,
           message,
           ...(reason === undefined ? {} : { reason }),
+          source: "voice",
           changes: resolved,
           expectedStateVersion: state.stateVersion,
         };

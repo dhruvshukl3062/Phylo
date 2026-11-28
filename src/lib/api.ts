@@ -17,6 +17,7 @@ export const commitSchema = z.object({
   engineerId,
   message: z.string().min(1),
   reason: z.string().optional(),
+  source: z.enum(["voice", "dashboard"]).optional(),
   changes: z.array(componentChange).min(1),
   expectedStateVersion,
 });

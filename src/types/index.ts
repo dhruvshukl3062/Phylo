@@ -40,12 +40,16 @@ export interface ComponentChange {
   description?: string;
 }
 
+/** Where a commit was authored. Drives the dashboard's voice badge. */
+export type CommitSource = "voice" | "dashboard";
+
 export interface EngineeringCommit {
   id: string;
   revision: number;
   author: Engineer;
   message: string;
   reason?: string;
+  source?: CommitSource;
   timestamp: string;
   changes: ComponentChange[];
   affectedComponentIds: string[];
@@ -90,6 +94,7 @@ export interface CommitRequest {
   engineerId: string;
   message: string;
   reason?: string;
+  source?: CommitSource;
   changes: ComponentChange[];
   expectedStateVersion: number;
 }
