@@ -117,7 +117,10 @@ export function Dashboard() {
     [data],
   );
 
-  const connection: Connection = error || loadError ? "error" : state ? "synced" : "connecting";
+  // Only connection-level failures mark the engine unreachable; a rejected action is shown in its own banner.
+  const CONNECTION_CODES = ["NETWORK_ERROR", "STORE_NOT_CONFIGURED", "PROJECT_NOT_SEEDED"];
+  const connectionLost = !!error && (CONNECTION_CODES.includes(error.code) || /^HTTP_5/.test(error.code));
+  const connection: Connection = loadError || (connectionLost && !busy) ? "error" : state ? "synced" : "connecting";
   const liveVoice = !!propagation && commitSource(propagation) === "voice";
   const isFlash = (s: Section) => flashed === s || (flashed === "schematic" && s === "graph");
 

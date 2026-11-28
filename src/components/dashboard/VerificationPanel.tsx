@@ -141,7 +141,7 @@ function TestRow({ test, run, state, index, now, actingEngineerId, busy, reporte
           className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
         >
           <StatusIcon status={display} />
-          <Mono className="w-[46px] shrink-0 text-faint">{test.id}</Mono>
+          <span title={test.id} className="w-[64px] shrink-0 truncate font-mono text-[11.5px] text-faint">{test.id}</span>
           <span className="min-w-0">
             <span className="block truncate text-[13px] text-fg">{test.name}</span>
             <span className={`block truncate text-[11.5px] ${lastConflict && !isRunning && test.status !== "valid" ? "text-warn" : "text-muted"}`}>{subtitle}</span>
