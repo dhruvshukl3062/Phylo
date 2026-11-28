@@ -1,0 +1,178 @@
+.graph,
+.robot {
+  --ink: #e5edf8;
+  --muted: #9aaac0;
+  --blue: #80b4ff;
+  --violet: #c7b0fa;
+  --line: #2a384d;
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+.graph {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 470px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 52% 40%, #171f30, #0f1520 78%);
+}
+
+.graph > :global(.react-flow) { --xy-background-color: transparent; position: absolute; inset: 0; }
+.graph :global(.react-flow__pane) { cursor: grab; }
+.graph :global(.react-flow__pane.dragging) { cursor: grabbing; }
+.graph :global(.react-flow__node) { cursor: default; }
+
+.emptyGraph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.graphHint {
+  position: absolute;
+  left: 18px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #879bb7;
+  font: 10px/1.2 ui-monospace, monospace;
+  pointer-events: none;
+}
+
+.controls {
+  position: absolute;
+  z-index: 5;
+  right: 14px;
+  bottom: 12px;
+  display: flex;
+  padding: 2px;
+  border: 1px solid #324158;
+  border-radius: 8px;
+  background: #141d2b;
+  box-shadow: 0 3px 12px #070c1480;
+}
+
+.controls button {
+  display: grid;
+  width: 32px;
+  height: 30px;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #a9bbd5;
+  cursor: pointer;
+}
+
+.controls button:hover { color: #f0f6ff; background: #24354d; }
+.controls button:focus-visible { outline: 1px solid var(--blue); outline-offset: -1px; }
+
+.node {
+  --node-accent: #7187a6;
+  --node-border: #354760;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 100%;
+  padding: 0 11px;
+  border: 1px solid var(--node-border);
+  border-radius: 9px;
+  background: linear-gradient(150deg, #1b283a, #151f30 86%);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 4px 11px #070d1880;
+  transition: border-color 180ms, background-color 180ms, box-shadow 180ms;
+}
+
+.node[data-kind="subsystem"] { --node-accent: #a7bfe0; background: linear-gradient(145deg, #25334b, #172338); }
+.node[data-kind="test"] { --node-accent: var(--status-color, #a5b1c4); background: linear-gradient(145deg, #1b2434, #151e2d); }
+.node[data-status="valid"], .status[data-status="valid"] { --status-color: #78dcb4; }
+.node[data-status="stale"], .status[data-status="stale"] { --status-color: #f1c282; }
+.node[data-status="failed"], .node[data-status="conflict"], .status[data-status="failed"], .status[data-status="conflict"] { --status-color: #ff9fa1; }
+.node[data-status="pending"], .status[data-status="pending"] { --status-color: #a5b1c4; }
+
+.node[data-impact="modified"] { --node-accent: var(--blue); --node-border: #598ecd; background: linear-gradient(145deg, #233e60, #172b46); }
+.node[data-impact="affected"] { --node-border: #4b6893; }
+.node[data-hypothetical="true"] { border-style: dashed; border-color: #b092ee; box-shadow: inset 0 0 13px #b092ee1c, 0 3px 12px #0d1521; }
+.node:hover { border-color: #9aaccc; }
+.node[aria-pressed="true"], .node:focus-visible { outline: 2px solid #86baff; outline-offset: 2px; }
+
+.nodeIcon {
+  flex: 0 0 28px;
+  display: grid;
+  width: 28px;
+  height: 29px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--node-accent) 29%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--node-accent) 9%, transparent);
+  color: var(--node-accent);
+}
+
+.nodeCopy { display: grid; gap: 4px; min-width: 0; }
+.nodeName { overflow: hidden; color: #eaf1fb; font-size: 13px; font-weight: 650; line-height: 1.13; white-space: nowrap; text-overflow: ellipsis; }
+.nodeMeta { display: flex; gap: 5px; align-items: center; color: #a3b2c9; font: 10px/1.15 ui-monospace, monospace; white-space: nowrap; }
+.node[data-status="conflict"] .testDetail { text-transform: capitalize; }
+.status { display: inline-flex; align-items: center; gap: 3px; padding: 2px 4px; border-radius: 3px; background: color-mix(in srgb, var(--status-color) 13%, transparent); color: var(--status-color); }
+.status svg { flex: 0 0 auto; }
+
+.nodePulse { position: absolute; z-index: -1; inset: -3px; border: 1px solid #75b6ff; border-radius: 11px; box-shadow: 0 0 18px #5daaff91; pointer-events: none; }
+.impactMark, .hypotheticalMark { position: absolute; top: 7px; right: 7px; width: 5px; height: 5px; border-radius: 50%; background: #7ab6ff; }
+.hypotheticalMark { border-radius: 1px; background: var(--violet); transform: rotate(45deg); }
+.port:global(.react-flow__handle) { width: 5px; height: 5px; min-width: 5px; min-height: 5px; border: 1px solid #91a8c2; border-radius: 2px; background: #273955; pointer-events: none; }
+.edge:global(.react-flow__edge-path) { stroke: #47576e; stroke-width: 1.15; }
+.edge[data-impact="committed"]:global(.react-flow__edge-path) { stroke: #5899f3; stroke-width: 1.55; }
+.edge[data-impact="hypothetical"]:global(.react-flow__edge-path) { stroke: #b39ae9; stroke-width: 1.65; stroke-dasharray: 5 5; }
+.edgePulse { fill: none; stroke: #b8d9ff; stroke-width: 3.1; stroke-linecap: round; filter: drop-shadow(0 0 4px #7ab4ff); pointer-events: none; }
+
+.robot { display: flex; flex-direction: column; min-width: 0; height: 100%; background: #101824; }
+.schematic {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  background:
+    linear-gradient(#7994b417 1px, transparent 1px),
+    linear-gradient(90deg, #7994b417 1px, transparent 1px),
+    radial-gradient(ellipse, #1b2a41, #101925 72%);
+  background-size: 24px 24px, 24px 24px, 100% 100%;
+  background-position: center;
+}
+
+.schematicOrientation { position: absolute; z-index: 1; top: 13px; left: 14px; display: flex; align-items: center; gap: 6px; color: #9eb3cf; font: 10px/1.2 ui-monospace, monospace; pointer-events: none; }
+.robotSvg { display: block; width: 100%; max-width: 505px; height: auto; }
+.regionPlate { fill: #273b56; stroke: #768eae; stroke-width: 1; transition: stroke 160ms, fill 160ms; }
+.robotRegion { cursor: pointer; outline: none; }
+.robotRegion[data-modified="true"] .regionPlate { fill: #324e74; stroke: #72aefc; stroke-width: 1.55; }
+.robotRegion[data-hypothetical="true"] .regionPlate { fill: #42365c; stroke: #c0a5ff; stroke-width: 1.65; stroke-dasharray: 4 2; }
+.robotRegion[data-hovered="true"] .regionPlate { fill: #354e6d; stroke: #c6e0fe; stroke-width: 1.5; }
+.robotRegion[aria-pressed="true"] .regionPlate, .robotRegion:focus-visible .regionPlate { stroke: #a0caff; stroke-width: 2; filter: drop-shadow(0 0 4px #6cabf9a0); }
+.robotRegion[data-hypothetical="true"][aria-pressed="true"] .regionPlate, .robotRegion[data-hypothetical="true"]:focus-visible .regionPlate { stroke: #dac6ff; }
+.svgLabel, .callouts text { fill: #a8bcda; font: 9px ui-monospace, monospace; letter-spacing: 0.09em; }
+.callouts path { fill: none; stroke: #657fa2; stroke-width: .7; }
+
+.robotTooltip { position: absolute; z-index: 2; right: 10px; bottom: 10px; display: grid; gap: 3px; max-width: 75%; padding: 7px 9px; border: 1px solid #466184; border-radius: 6px; background: #142137; color: #e6efff; box-shadow: 0 5px 15px #070c1690; font-size: 11px; pointer-events: none; }
+.robotTooltip span { color: #b7c9e5; font: 10px ui-monospace, monospace; }
+.robotInspector { display: flex; flex: 0 0 auto; align-items: flex-start; gap: 11px; min-height: 91px; padding: 13px 15px; border-top: 1px solid var(--line); background: #151e2d; }
+.inspectorIcon { display: grid; flex: 0 0 32px; width: 32px; height: 32px; place-items: center; border: 1px solid #394e6c; border-radius: 6px; background: #1d2d45; color: #a3c4f3; }
+.inspectorHeading { display: flex; align-items: center; gap: 7px; color: #e9f0fc; font-size: 13px; }
+.inspectorHeading span { padding: 1px 4px; border: 1px solid #415574; border-radius: 3px; color: #b4cdf3; font: 10px ui-monospace, monospace; }
+.robotInspector p { margin: 3px 0 0; color: #a3b2c9; font-size: 12px; line-height: 1.35; }
+.inspectorMeta { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 6px; color: #a3b2c9; font: 10px ui-monospace, monospace; }
+.inspectorMeta span { color: #a6ccff; }
+.inspectorMeta [data-hypothetical="true"] { color: var(--violet); }
+
+@media (prefers-reduced-motion: reduce) {
+  .node, .regionPlate { transition: none; }
+  .nodePulse, .edgePulse { display: none; }
+}

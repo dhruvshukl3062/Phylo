@@ -1,0 +1,126 @@
+import { Graph, layout } from "@dagrejs/dagre";
+
+import type { Dependency, EngineeringCommit, ProjectState, TestRun } from "../../types";
+
+export const NODE_WIDTH = 196;
+export const NODE_HEIGHT = 60;
+
+type Topology = { nodeIds: string[]; edges: Dependency[] };
+
+export function topologyKey(state: ProjectState): string {
+  const nodeIds = [...state.components, ...state.tests].map(({ id }) => id).sort();
+  const componentIds = new Set(state.components.map(({ id }) => id));
+  const validIds = new Set(nodeIds);
+  const edges = new Map<string, Dependency>();
+
+  for (const { source, target } of state.dependencies) {
+    if (componentIds.has(source) && validIds.has(target)) {
+      edges.set(edgeId(source, target), { source, target });
+    }
+  }
+
+  return JSON.stringify({
+    nodeIds,
+    edges: [...edges.keys()].sort().map((id) => edges.get(id)),
+  });
+}
+
+export function edgeId(source: string, target: string): string {
+  return JSON.stringify([source, target]);
+}
+
+export function layoutTopology(key: string) {
+  const { nodeIds, edges }: Topology = JSON.parse(key);
+  const graph = new Graph()
+    .setGraph({ rankdir: "LR", nodesep: 14, ranksep: 63, marginx: 4, marginy: 4 })
+    .setDefaultEdgeLabel(() => ({}));
+
+  for (const id of nodeIds) graph.setNode(id, { width: NODE_WIDTH, height: NODE_HEIGHT });
+  for (const { source, target } of edges) graph.setEdge(source, target);
+  if (nodeIds.length) layout(graph);
+
+  const positions = new Map(nodeIds.map((id) => {
+    const { x, y } = graph.node(id);
+    return [id, { x: x - NODE_WIDTH / 2, y: y - NODE_HEIGHT / 2 }];
+  }));
+
+  return { edges, positions };
+}
+
+export function latestCommit(state: ProjectState): EngineeringCommit | undefined {
+  return state.commits.reduce<EngineeringCommit | undefined>((latest, commit) => (
+    !latest || commit.revision > latest.revision ? commit : latest
+  ), undefined);
+}
+
+export function getPropagation(edges: Dependency[], commit?: EngineeringCommit) {
+  const modified = new Set(commit?.changes.map(({ componentId }) => componentId));
+  const impacted = new Set([
+    ...modified,
+    ...(commit?.affectedComponentIds ?? []),
+    ...(commit?.affectedTestIds ?? []),
+  ]);
+  const nodeStages = new Map<string, number>();
+  const edgeStages = new Map<string, number>();
+  const outgoing = new Map<string, Dependency[]>();
+
+  for (const edge of edges) {
+    if (!impacted.has(edge.source) || !impacted.has(edge.target)) continue;
+    const siblings = outgoing.get(edge.source) ?? [];
+    siblings.push(edge);
+    outgoing.set(edge.source, siblings);
+  }
+
+  const queued = [...modified];
+  for (const id of queued) nodeStages.set(id, 0);
+
+  for (const source of queued) {
+    const sourceStage = nodeStages.get(source) ?? 0;
+    for (const edge of outgoing.get(source) ?? []) {
+      if (!nodeStages.has(edge.target)) {
+        queued.push(edge.target);
+        nodeStages.set(edge.target, sourceStage + 1);
+      }
+
+      // Keep the wave moving forward through cycles and converging paths.
+      if ((nodeStages.get(edge.target) ?? 0) > sourceStage) {
+        edgeStages.set(edgeId(source, edge.target), sourceStage);
+      }
+    }
+  }
+
+  let lastStage = 0;
+  for (const stage of nodeStages.values()) lastStage = Math.max(lastStage, stage);
+
+  // An authoritative impact may refer to nodes absent from the displayed paths.
+  const unlinkedStage = lastStage + 1;
+  for (const id of impacted) {
+    if (!nodeStages.has(id)) {
+      nodeStages.set(id, unlinkedStage);
+      lastStage = unlinkedStage;
+    }
+  }
+
+  return { modified, nodeStages, edgeStages, lastStage };
+}
+
+export function conflictedTests(runs: TestRun[]): Set<string> {
+  const latestCompleted = new Map<string, { time: number; run: TestRun }>();
+
+  for (const run of runs) {
+    if (run.status === "running") continue;
+    const time = Date.parse(run.completedAt ?? run.startedAt);
+    const previous = latestCompleted.get(run.testId);
+    if (!previous || time > previous.time || (time === previous.time && run.id > previous.run.id)) {
+      latestCompleted.set(run.testId, { time, run });
+    }
+  }
+
+  return new Set([...latestCompleted.values()]
+    .filter(({ run }) => run.status === "conflict")
+    .map(({ run }) => run.testId));
+}
+
+export function isSubsystem(category: string): boolean {
+  return /\bsub[\s-]?systems?\b/i.test(category);
+}
