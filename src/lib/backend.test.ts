@@ -40,7 +40,7 @@ vi.mock("../engine", () => {
       Object.assign(run, { status: r.result, completedAt: ctx.timestamp });
       return { state, run };
     },
-    simulateCommit: () => ({ affectedComponentIds: ["motor-fl"], affectedTestIds: [], estimatedRetestMinutes: 45, dependencyPaths: [] }),
+    simulateCommit: () => ({ affectedComponentIds: ["front-left-motor"], affectedTestIds: [], estimatedRetestMinutes: 45, dependencyPaths: [] }),
   };
 });
 
@@ -48,13 +48,13 @@ vi.mock("../engine", () => {
 const post = (handler: (r: Request) => Promise<Response>, body: unknown, headers: Record<string, string> = {}) =>
   handler(new Request("http://x/api", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", ...headers } }));
 const getState = async (): Promise<ProjectState> => (await (await stateRoute.GET()).json()).state;
-const commit = (expectedStateVersion: number, headers?: Record<string, string>, engineerId = "eng-b") =>
-  post(commits.POST, { engineerId, message: "Replace FL motor", changes: [{ componentId: "motor-fl", action: "replace" }], expectedStateVersion }, headers);
+const commit = (expectedStateVersion: number, headers?: Record<string, string>, engineerId = "engineer-priya") =>
+  post(commits.POST, { engineerId, message: "Replace FL motor", changes: [{ componentId: "front-left-motor", action: "replace" }], expectedStateVersion }, headers);
 
 beforeEach(() => {
   resetMemoryStore();
   process.env.PHYLO_STORE = "memory";
-  process.env.PHYLO_ENGINEER_TOKENS = "tok-a=eng-a,tok-b=eng-b";
+  process.env.PHYLO_ENGINEER_TOKENS = "tok-a=engineer-alex,tok-b=engineer-priya";
   process.env.PHYLO_DEMO_ENGINEER_SWITCHING = "false";
 });
 
@@ -83,16 +83,16 @@ describe("backend API", () => {
   });
 
   it("starts and completes a test", async () => {
-    const start = await post(tests.POST, { action: "start", testId: "test-drivetrain-calibration", engineerId: "eng-a", expectedStateVersion: 0 }, { authorization: "Bearer tok-a" });
+    const start = await post(tests.POST, { action: "start", testId: "drivetrain-calibration", engineerId: "engineer-alex", expectedStateVersion: 0 }, { authorization: "Bearer tok-a" });
     expect(start.status).toBe(201);
     const { run } = await start.json();
-    const done = await post(tests.POST, { action: "complete", runId: run.id, engineerId: "eng-a", result: "passed", expectedStateVersion: 1 }, { authorization: "Bearer tok-a" });
+    const done = await post(tests.POST, { action: "complete", runId: run.id, engineerId: "engineer-alex", result: "passed", expectedStateVersion: 1 }, { authorization: "Bearer tok-a" });
     expect(done.status).toBe(200);
     expect((await done.json()).run.status).toBe("passed");
   });
 
   it("never persists simulations", async () => {
-    const res = await post(simulate.POST, { changes: [{ componentId: "motor-fl", action: "replace" }] });
+    const res = await post(simulate.POST, { changes: [{ componentId: "front-left-motor", action: "replace" }] });
     expect(res.status).toBe(200);
     expect((await res.json()).simulation.estimatedRetestMinutes).toBe(45);
     expect((await getState()).stateVersion).toBe(0);
@@ -101,17 +101,17 @@ describe("backend API", () => {
   it("enforces engineer identity", async () => {
     expect((await commit(0)).status).toBe(401);
     expect((await commit(0, { authorization: "Bearer nope" })).status).toBe(401);
-    expect((await commit(0, { authorization: "Bearer tok-a" })).status).toBe(403); // token is eng-a, body says eng-b
+    expect((await commit(0, { authorization: "Bearer tok-a" })).status).toBe(403); // token is engineer-alex, body says engineer-priya
     process.env.PHYLO_DEMO_ENGINEER_SWITCHING = "true";
-    expect((await commit(0, {}, "eng-zzz")).status).toBe(403);
+    expect((await commit(0, {}, "engineer-nobody")).status).toBe(403);
     expect((await commit(0)).status).toBe(201);
     expect((await getState()).stateVersion).toBe(1);
   });
 
   it("validates bodies and maps engine rejections", async () => {
-    expect((await post(commits.POST, { engineerId: "eng-b" })).status).toBe(400);
+    expect((await post(commits.POST, { engineerId: "engineer-priya" })).status).toBe(400);
     expect((await post(tests.POST, { action: "explode" })).status).toBe(400);
-    const bad = await post(commits.POST, { engineerId: "eng-b", message: "x", changes: [{ componentId: "warp-drive", action: "add" }], expectedStateVersion: 0 }, { authorization: "Bearer tok-b" });
+    const bad = await post(commits.POST, { engineerId: "engineer-priya", message: "x", changes: [{ componentId: "warp-drive", action: "add" }], expectedStateVersion: 0 }, { authorization: "Bearer tok-b" });
     expect(bad.status).toBe(422);
     expect((await getState()).stateVersion).toBe(0);
   });

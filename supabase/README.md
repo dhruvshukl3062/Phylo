@@ -34,7 +34,7 @@ The whole `ProjectState` lives in `state` (components, dependencies, tests, test
 
 `200` read/complete · `201` commit / test start · `400 INVALID_JSON | VALIDATION_ERROR` · `401/403` identity · `409 STATE_VERSION_CONFLICT` · `422` engine rejected input (e.g. unknown component) · `501 ENGINE_NOT_IMPLEMENTED` while `src/engine` is still placeholders · `503 STORE_NOT_CONFIGURED | PROJECT_NOT_SEEDED`. All errors are `{ "error": string, "code": string }`.
 
-## 5. Manual API tests (bash, with `PHYLO_ENGINEER_TOKENS=tok-a=eng-a,tok-b=eng-b`)
+## 5. Manual API tests (bash, with `PHYLO_ENGINEER_TOKENS=tok-a=engineer-alex,tok-b=engineer-priya`)
 
 ```bash
 B=http://localhost:3000/api
@@ -45,16 +45,16 @@ curl -s $B/state | jq '.state | {revision, stateVersion}'
 
 # Engineer A starts drivetrain calibration (expectedStateVersion = current)
 curl -s -X POST $B/tests -H "$J" -H 'authorization: Bearer tok-a' \
-  -d '{"action":"start","testId":"test-drivetrain-calibration","engineerId":"eng-a","expectedStateVersion":0}' | jq '.run'
+  -d '{"action":"start","testId":"drivetrain-calibration","engineerId":"engineer-alex","expectedStateVersion":0}' | jq '.run'
 # -> copy run.id
 
 # Engineer B commits a motor replacement
 curl -s -X POST $B/commits -H "$J" -H 'authorization: Bearer tok-b' \
-  -d '{"engineerId":"eng-b","message":"Replace front-left motor","reason":"Bearing noise","changes":[{"componentId":"motor-fl","action":"replace"}],"expectedStateVersion":1}' | jq '.commit'
+  -d '{"engineerId":"engineer-priya","message":"Replace front-left motor","reason":"Bearing noise","changes":[{"componentId":"front-left-motor","action":"replace"}],"expectedStateVersion":1}' | jq '.commit'
 
 # Engineer A completes calibration (engine flags status "conflict": motor changed mid-run)
 curl -s -X POST $B/tests -H "$J" -H 'authorization: Bearer tok-a' \
-  -d '{"action":"complete","runId":"<run.id>","engineerId":"eng-a","result":"passed","expectedStateVersion":2}' | jq '.run'
+  -d '{"action":"complete","runId":"<run.id>","engineerId":"engineer-alex","result":"passed","expectedStateVersion":2}' | jq '.run'
 
 # What-if simulation (read-only: stateVersion is unchanged afterwards)
 curl -s -X POST $B/simulate -H "$J" -d '{"changes":[{"componentId":"imu","action":"replace"}]}' | jq
@@ -62,7 +62,7 @@ curl -s $B/state | jq '.state.stateVersion'
 
 # Conflicting write: reuse an old expectedStateVersion -> HTTP 409 STATE_VERSION_CONFLICT
 curl -s -w '\n%{http_code}\n' -X POST $B/commits -H "$J" -H 'authorization: Bearer tok-b' \
-  -d '{"engineerId":"eng-b","message":"stale","changes":[{"componentId":"lidar","action":"replace"}],"expectedStateVersion":0}'
+  -d '{"engineerId":"engineer-priya","message":"stale","changes":[{"componentId":"camera","action":"replace"}],"expectedStateVersion":0}'
 
 # Demo reset (only if PHYLO_RESET_KEY is set). stateVersion keeps increasing so clients accept it.
 curl -s -X POST $B/reset -H 'x-phylo-reset-key: <key>' | jq '.state.stateVersion'
