@@ -1,20 +1,21 @@
 "use client";
 
 import {
-  Background, BaseEdge, Handle, MarkerType, Position, ReactFlow, getBezierPath, useReactFlow, useViewport,
-  type Edge, type EdgeProps, type FitViewOptions, type Node, type NodeProps,
+  Background, BaseEdge, Handle, MarkerType, Position, ReactFlow, getBezierPath, getViewportForBounds, useReactFlow, useViewport,
+  type Edge, type EdgeProps, type Node, type NodeProps,
 } from "@xyflow/react";
 import { Box, Check, ChevronRight, CircleDashed, Crosshair, FlaskConical, Layers3, Minus, Plus, TriangleAlert, X } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { motion } from "motion/react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import "@xyflow/react/dist/style.css";
 
-import type { EngineeringCommit, ProjectState, VerificationStatus } from "../../types";
+import type { ProjectState, VerificationStatus } from "../../types";
 import {
-  NODE_HEIGHT, NODE_WIDTH, conflictedTests, edgeId, focusTopologyKey, getPropagation, isSubsystem,
+  NODE_HEIGHT, NODE_WIDTH, conflictedTests, edgeId, focusTopologyKey, getPropagation, graphBounds, isSubsystem,
   latestCommit, layoutTopology, neighborsOf, topologyKey,
 } from "./graph-model";
 import { useNodeSelection, type VisualizationProps } from "./interaction";
+import { usePropagationTimeline } from "./use-propagation";
 import styles from "./visualization.module.css";
 
 const statusDetails = {
@@ -46,10 +47,7 @@ type GraphNode = Node<CardData, "engineering">;
 type GraphEdge = Edge<{ impact?: "committed" | "hypothetical"; pulseKey?: string }, "dependency">;
 
 const cardIcons = { component: Box, subsystem: Layers3, test: FlaskConical };
-const fitOptions = {
-  padding: { top: "52px", right: "20px", bottom: "49px", left: "20px" },
-  maxZoom: 1.15,
-} satisfies FitViewOptions;
+const minZoom = 0.06;
 
 function EngineeringNode({ data, id }: NodeProps<GraphNode>) {
   const Icon = cardIcons[data.kind];
@@ -116,83 +114,48 @@ function DependencyEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition
 const nodeTypes = { engineering: EngineeringNode };
 const edgeTypes = { dependency: DependencyEdge };
 
-function GraphControls({ container, viewKey }: { container: RefObject<HTMLDivElement | null>; viewKey: string }) {
-  const { zoomIn, zoomOut, fitView } = useReactFlow();
+function GraphControls({ container, bounds, ready }: {
+  container: RefObject<HTMLDivElement | null>;
+  bounds: ReturnType<typeof graphBounds>;
+  ready: boolean;
+}) {
+  const { zoomIn, zoomOut, setViewport } = useReactFlow();
   const { zoom } = useViewport();
-  const fittedKey = useRef(viewKey);
-
-  useEffect(() => {
-    if (viewKey === fittedKey.current) return;
-    const frame = requestAnimationFrame(() => {
-      fittedKey.current = viewKey;
-      void fitView(fitOptions);
+  const fit = useCallback((duration = 0) => {
+    const graph = container.current;
+    if (!graph || !bounds || !graph.clientWidth || !graph.clientHeight) return;
+    // Dagre positions and fixed card sizes are available before React Flow measures any DOM nodes.
+    const viewport = getViewportForBounds(bounds, graph.clientWidth, graph.clientHeight, minZoom, 1.15, {
+      top: "54px", right: "24px", bottom: "53px", left: "24px",
     });
-    return () => cancelAnimationFrame(frame);
-  }, [fitView, viewKey]);
+    void setViewport(viewport, { duration });
+  }, [bounds, container, setViewport]);
 
   useEffect(() => {
     const graph = container.current;
-    if (!graph) return;
-    let size = `${graph.clientWidth}:${graph.clientHeight}`;
+    if (!graph || !ready) return;
     let frame = 0;
-    const resize = new ResizeObserver(() => {
-      const nextSize = `${graph.clientWidth}:${graph.clientHeight}`;
-      if (nextSize === size) return;
-      size = nextSize;
+    const scheduleFit = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => void fitView(fitOptions));
-    });
+      frame = requestAnimationFrame(() => fit());
+    };
+    const resize = new ResizeObserver(scheduleFit);
     resize.observe(graph);
+    scheduleFit();
     return () => {
       cancelAnimationFrame(frame);
       resize.disconnect();
     };
-  }, [container, fitView]);
+  }, [container, fit, ready]);
 
   return (
     <div className={`${styles.controls} nopan nowheel`} aria-label="Graph viewport controls" role="group">
       <button type="button" onClick={() => void zoomOut({ duration: 180 })} title="Zoom out" aria-label="Zoom out"><Minus size={15} /></button>
       <span className={styles.zoomPercent} aria-label={`Zoom ${Math.round(zoom * 100)} percent`}>{Math.round(zoom * 100)}%</span>
       <button type="button" onClick={() => void zoomIn({ duration: 180 })} title="Zoom in" aria-label="Zoom in"><Plus size={15} /></button>
-      <button type="button" onClick={() => void fitView({ ...fitOptions, duration: 300 })} title="Fit to view" aria-label="Fit to view"><Crosshair size={16} /></button>
+      <button type="button" onClick={() => fit(300)} title="Fit to view" aria-label="Fit to view"><Crosshair size={16} /></button>
     </div>
   );
-}
-
-function usePropagationTimeline(state: ProjectState, commit: EngineeringCommit | undefined, lastStage: number) {
-  const reduceMotion = useReducedMotion();
-  const previous = useRef(state);
-  const [transition, setTransition] = useState<{ id: string; from: ProjectState }>();
-  const [phase, setPhase] = useState(0);
-
-  useLayoutEffect(() => {
-    const from = previous.current;
-    previous.current = state;
-    const previousCommit = latestCommit(from);
-    if (commit?.id === previousCommit?.id) return;
-
-    const isNew = commit && commit.revision > (previousCommit?.revision ?? -1);
-    setTransition(isNew ? { id: commit.id, from } : undefined);
-    setPhase(0);
-  }, [commit, state]);
-
-  const active = transition?.id === commit?.id ? transition : undefined;
-  const activeId = active?.id;
-
-  useEffect(() => {
-    if (!activeId || reduceMotion || lastStage === 0) return;
-    const step = Math.min(315, 2200 / lastStage);
-    const timers = Array.from({ length: lastStage }, (_, index) => (
-      window.setTimeout(() => setPhase(index + 1), step * (index + 1))
-    ));
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [activeId, lastStage, reduceMotion]);
-
-  return {
-    phase: active && !reduceMotion ? phase : lastStage,
-    animateId: reduceMotion ? undefined : activeId,
-    from: reduceMotion ? undefined : active?.from,
-  };
 }
 
 function testDisplay(state: ProjectState) {
@@ -207,6 +170,8 @@ export function DependencyGraph(props: VisualizationProps) {
   const container = useRef<HTMLDivElement>(null);
   const { selectedId, select } = useNodeSelection(props);
   const [scope, setScope] = useState<GraphScope>("all");
+  const [ready, setReady] = useState(false);
+  const handleInit = useCallback(() => setReady(true), []);
   const key = topologyKey(state);
   const overview = useMemo(() => layoutTopology(key), [key]);
   const commit = useMemo(() => latestCommit(state), [state]);
@@ -221,6 +186,7 @@ export function DependencyGraph(props: VisualizationProps) {
   const focusIds = activeScope === "impact" ? impactIds : activeScope === "selection" ? selectedIds : undefined;
   const viewKey = focusIds ? focusTopologyKey(key, focusIds) : key;
   const { edges: topology, positions } = useMemo(() => viewKey === key ? overview : layoutTopology(viewKey), [key, overview, viewKey]);
+  const bounds = useMemo(() => graphBounds(positions), [positions]);
   const currentTests = useMemo(() => testDisplay(state), [state]);
   const priorTests = useMemo(() => timeline.from && testDisplay(timeline.from), [timeline.from]);
 
@@ -274,10 +240,10 @@ export function DependencyGraph(props: VisualizationProps) {
       {nodes.length ? (
         <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
           nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}
-          proOptions={{ hideAttribution: true }} minZoom={0.12} maxZoom={2}
-          fitView fitViewOptions={fitOptions} preventScrolling={false} zoomOnScroll={false}>
+          proOptions={{ hideAttribution: true }} minZoom={minZoom} maxZoom={2}
+          onInit={handleInit} preventScrolling={false} zoomOnScroll={false}>
           <Background gap={20} size={1} color="#28374a" />
-          <GraphControls container={container} viewKey={viewKey} />
+          <GraphControls container={container} bounds={bounds} ready={ready} />
           <div role="group" aria-label="Graph focus" className={`${styles.graphModes} nopan nowheel`}>
             {scopes.map(({ id, label }) => (
               <button key={id} type="button" disabled={!canFocus[id]} aria-pressed={activeScope === id} onClick={() => setScope(id)}>{label}</button>

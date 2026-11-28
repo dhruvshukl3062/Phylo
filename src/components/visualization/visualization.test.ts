@@ -1,11 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { playCalibrationConflict, previewEngine, replaceFrontLeftMotor, simulateBatteryReplacement } from "../../app/visualization-preview/preview-engine";
-import { conflictedTests, edgeId, focusTopologyKey, getPropagation, layoutTopology, neighborsOf, topologyKey } from "./graph-model";
-import { matchRobotRegions, ROBOT_REGION_IDS } from "./robot-model";
-import { initialOrbit, MESH_COMPONENT_IDS, projectRobot } from "./robot-scene";
+import { conflictedTests, conflictingComponents, edgeId, focusTopologyKey, getPropagation, graphBounds, layoutTopology, neighborsOf, topologyKey } from "./graph-model";
+import { matchRobotRegions, partTone, ROBOT_REGION_IDS, type PartAppearance } from "./robot-model";
+import { assemblyBounds, buildRobotAssembly, frameAssembly } from "./robot-scene";
 import { RobotSchematic } from "./RobotSchematic";
 
 const timestamp = "2026-11-28T15:00:00.000Z";
@@ -27,12 +28,48 @@ describe("visualization contracts", () => {
       },
     }));
     expect(schematicIds.sort()).toEqual([...ROBOT_REGION_IDS].sort());
-    expect([...MESH_COMPONENT_IDS].sort()).toEqual(ROBOT_REGION_IDS.filter((id) => id !== "navigation").sort());
-    const projected = projectRobot(initialOrbit);
-    expect(projected.length).toBeGreaterThan(40);
-    expect(projected.some(({ part }) => part === "front-left-motor")).toBe(true);
-    expect(projected.every(({ points, shade }) => !points.includes("NaN") && Number.isFinite(shade))).toBe(true);
-    expect(projectRobot({ yaw: initialOrbit.yaw + 0.5, pitch: initialOrbit.pitch })).not.toEqual(projected);
+
+    const assembly = buildRobotAssembly();
+    expect(assembly.flatMap(({ id }) => id ? [id] : []).sort())
+      .toEqual(ROBOT_REGION_IDS.filter((id) => id !== "navigation").sort());
+    expect(assembly.filter(({ id }) => !id)).toHaveLength(4);
+    expect(assembly.every(({ batches, box }) => batches.length > 1 && !box.isEmpty())).toBe(true);
+    for (const item of assembly) for (const { geometry } of item.batches) geometry.dispose();
+  });
+
+  it("frames the assembled and exploded twin on wide and narrow viewports", () => {
+    const assembly = buildRobotAssembly();
+    const assembled = assemblyBounds(assembly, false);
+    const exploded = assemblyBounds(assembly, true);
+    expect(exploded.getSize(new Vector3()).length()).toBeGreaterThan(assembled.getSize(new Vector3()).length());
+    for (const [box, open] of [[assembled, false], [exploded, true]] as const) {
+      const pieces = assembly.map((item) => assemblyBounds([item], open));
+      for (const aspect of [.7, 1, 1.65]) {
+        const view = frameAssembly(box, new Vector3(7, 6, 9), 34, aspect, .83, pieces);
+        const camera = new PerspectiveCamera(34, aspect, .1, 70);
+        camera.position.copy(view.position);
+        camera.lookAt(view.target);
+        camera.updateMatrixWorld();
+        for (const { min, max } of pieces) {
+          for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) {
+            const corner = new Vector3(x, y, z).project(camera);
+            expect(Math.max(Math.abs(corner.x), Math.abs(corner.y))).toBeLessThan(.84);
+          }
+        }
+      }
+    }
+    for (const item of assembly) for (const { geometry } of item.batches) geometry.dispose();
+  });
+
+  it("keeps conflict, hypothetical, modified and downstream colors distinct", () => {
+    const initial: PartAppearance = {
+      "data-conflict": false, "data-hypothetical": false, "data-modified": false,
+      "data-affected": false, "data-related": false, "data-hovered": false, "data-selected": false,
+    };
+    const colors = ["data-conflict", "data-hypothetical", "data-modified", "data-affected"] as const;
+    expect(new Set(colors.map((key) => partTone({ ...initial, [key]: true }))).size).toBe(4);
+    expect(partTone({ ...initial, "data-conflict": true, "data-modified": true }))
+      .toBe(partTone({ ...initial, "data-conflict": true }));
   });
 
   it("keeps the 26-node, 29-edge layout stable across versions, statuses and ordering", () => {
@@ -47,6 +84,9 @@ describe("visualization contracts", () => {
     const baseline = layoutTopology(topologyKey(state));
     expect(baseline.positions.size).toBe(26);
     expect(baseline.edges).toHaveLength(29);
+    const bounds = graphBounds(baseline.positions);
+    expect(bounds?.width).toBeGreaterThan(196);
+    expect(bounds?.height).toBeGreaterThan(60);
     expect(state.tests.map(({ id }) => id).sort()).toEqual([
       "arm-repeatability", "camera-calibration", "drivetrain-calibration", "emergency-stop-check",
       "gripper-retention", "imu-calibration", "lidar-alignment", "motor-controller-check",
@@ -121,6 +161,7 @@ describe("visualization contracts", () => {
     expect(completed.state.components.find(({ id }) => id === "front-left-motor")?.version).toBe((captured ?? 0) + 1);
     expect(completed.state.tests.find(({ id }) => id === "drivetrain-calibration")?.status).toBe("stale");
     expect(conflictedTests(completed.state.testRuns)).toEqual(new Set(["drivetrain-calibration"]));
+    expect(conflictingComponents(completed.state.testRuns)).toEqual(new Set(["front-left-motor"]));
     expect(completed.state.revision).toBe(state.revision + 1);
     expect(completed.state.stateVersion).toBe(state.stateVersion + 3);
     expect(state).toEqual(original);

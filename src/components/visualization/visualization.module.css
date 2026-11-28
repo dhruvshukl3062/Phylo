@@ -246,8 +246,8 @@
 [data-hovered="true"] > .navigationOutline { stroke: #90c9e9; opacity: 1; }
 [data-hypothetical="true"] > .navigationOutline { stroke: #c0a5ff; opacity: 1; }
 .robotRegion[data-affected="true"]:not([data-modified="true"]):not([data-hypothetical="true"]) .regionPlate {
-  fill: #2b4360;
-  stroke: #7098c8;
+  fill: #453c33;
+  stroke: #d3a06b;
 }
 .robotRegion[data-related="true"] .regionPlate {
   stroke: #9fd1da;
@@ -255,46 +255,74 @@
 }
 .robotRegion[data-related="true"][data-hypothetical="true"] .regionPlate { stroke: #c0a5ff; }
 
+.schematic[data-mode="3d"] {
+  display: block;
+  min-height: 335px;
+  isolation: isolate;
+}
+.schematic[data-mode="3d"] .schematicOrientation { z-index: 8; }
+
 .orbit {
-  position: relative;
-  display: grid;
-  align-content: center;
-  width: 100%;
-  height: 100%;
-  min-height: 275px;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
+  background: #101926;
+}
+.orbit canvas { display: block; touch-action: none; cursor: grab; }
+.orbit canvas:active { cursor: grabbing; }
+.sceneLoading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #abc1dd;
+  font-size: 12px;
+}
+.fallbackNotice {
+  padding: 6px 12px;
+  border-bottom: 1px solid #364a63;
+  background: #19273b;
+  color: #c8dbf3;
+  font-size: 11px;
 }
 
-.orbitScene {
-  width: 100%;
-  max-width: 535px;
-  margin: 0 auto;
-  touch-action: none;
-  user-select: none;
-  cursor: grab;
+.sceneLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid #6386ad;
+  border-radius: 5px;
+  background: #101d31eb;
+  color: #edf6ff;
+  box-shadow: 0 4px 12px #07111b90;
+  font: 11px/1.2 ui-monospace, monospace;
+  white-space: nowrap;
 }
-.orbitScene:active { cursor: grabbing; }
+.sceneLabel b { color: #9dc7fc; font-weight: 600; }
 
-.orbitFace {
-  --face-color: var(--face-palette);
-  fill: color-mix(in srgb, var(--face-color), #0d1727 var(--face-shade));
-  stroke: #94aec273;
-  stroke-width: .55;
-  stroke-linejoin: round;
+.navigationControl {
+  position: absolute;
+  z-index: 8;
+  top: 10px;
+  right: 10px;
+  padding: 5px 8px;
+  border: 1px solid #3b536f;
+  border-radius: 5px;
+  background: #1a2940ed;
+  color: #bbd0ea;
+  font: 10px ui-monospace, monospace;
+  cursor: pointer;
 }
-.orbitFace[data-robot-part], .orbitNavigation { cursor: pointer; }
-.orbitFace[data-affected="true"] { --face-color: #779ecb; stroke: #8bbaf3; }
-.orbitFace[data-related="true"] { stroke: #99d2de; stroke-width: 1.55; }
-.orbitFace[data-modified="true"] { --face-color: #487fc0; stroke: #a4ccfc; stroke-width: 1.25; }
-.orbitFace[data-hypothetical="true"] { --face-color: #876abb; stroke: #c9b5f7; stroke-dasharray: 3 2; stroke-width: 1.3; }
-.orbitFace[data-selected="true"], .orbitFace[data-hovered="true"] { stroke: #d2eaff; stroke-width: 1.45; }
-.orbitFace[data-hypothetical="true"][data-selected="true"] { stroke: #e7d6ff; }
-.orbitNavigation[data-affected="true"] .regionPlate { fill: #2b4360; stroke: #88b2e7; }
-.orbitNavigation[data-hypothetical="true"] .regionPlate { fill: #42365c; stroke: #c0a5ff; stroke-dasharray: 3 2; }
-.orbitNavigation[data-selected="true"] .regionPlate { stroke: #b8d8ff; stroke-width: 1.5; }
+.navigationControl[aria-pressed="true"] { outline: 2px solid #91bfff; outline-offset: 1px; }
+.navigationControl[data-affected="true"] { border-color: #bc854b; color: #ffd191; }
+.navigationControl[data-modified="true"] { border-color: #78bafc; color: #b4d7ff; }
+.navigationControl[data-hypothetical="true"] { border: 1px dashed #b599ff; color: #dbcbff; }
+.navigationControl[data-conflict="true"] { border-color: #f87584; color: #ffc1c9; }
 
 .orbitControls {
   position: absolute;
+  z-index: 8;
   bottom: 9px;
   left: 10px;
   display: flex;
@@ -306,10 +334,12 @@
 }
 
 .orbitControls button {
-  display: grid;
+  display: inline-flex;
   min-width: 25px;
   min-height: 25px;
-  place-items: center;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
   padding: 0 5px;
   border-radius: 4px;
   color: #b8cde8;
@@ -318,8 +348,17 @@
 }
 .orbitControls button:hover:not(:disabled) { background: #283d5a; color: #f0f7ff; }
 .orbitControls button:disabled { opacity: .4; cursor: default; }
+.orbitControls button[aria-pressed="true"] { background: #30476a; color: #d9eaff; }
+.orbitControls button:focus-visible, .navigationControl:focus-visible { outline: 1px solid #9ec6ff; outline-offset: 1px; }
 
 .graphModes { position: absolute; top: 12px; left: 13px; z-index: 5; }
 .zoomPercent { align-self: center; padding: 0 5px; color: #a8bad3; font: 10px ui-monospace, monospace; }
 .conflictBadge { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px; border-radius: 3px; background: #ef829826; color: #ffadb1; }
 .node[data-conflict="true"] { --node-accent: #ff9fa1; }
+
+.robotRegion[data-conflict="true"] .regionPlate {
+  fill: #503340;
+  stroke: #ff8898;
+  stroke-width: 1.7;
+}
+.inspectorMeta [data-conflict="true"] { color: #ff9dab; }

@@ -5,6 +5,21 @@ import type { Dependency, EngineeringCommit, ProjectState, TestRun } from "../..
 export const NODE_WIDTH = 196;
 export const NODE_HEIGHT = 60;
 
+export function graphBounds(positions: ReadonlyMap<string, { x: number; y: number }>) {
+  if (!positions.size) return undefined;
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const { x, y } of positions.values()) {
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x + NODE_WIDTH);
+    bottom = Math.max(bottom, y + NODE_HEIGHT);
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
 type Topology = { nodeIds: string[]; edges: Dependency[] };
 
 export function topologyKey(state: ProjectState): string {
@@ -121,7 +136,7 @@ export function getPropagation(edges: Dependency[], commit?: EngineeringCommit) 
   return { modified, nodeStages, edgeStages, lastStage };
 }
 
-export function conflictedTests(runs: TestRun[]): Set<string> {
+function latestCompletedRuns(runs: TestRun[]): TestRun[] {
   const latestCompleted = new Map<string, { time: number; run: TestRun }>();
 
   for (const run of runs) {
@@ -133,9 +148,15 @@ export function conflictedTests(runs: TestRun[]): Set<string> {
     }
   }
 
-  return new Set([...latestCompleted.values()]
-    .filter(({ run }) => run.status === "conflict")
-    .map(({ run }) => run.testId));
+  return [...latestCompleted.values()].map(({ run }) => run);
+}
+
+export function conflictedTests(runs: TestRun[]): Set<string> {
+  return new Set(latestCompletedRuns(runs).filter(({ status }) => status === "conflict").map(({ testId }) => testId));
+}
+
+export function conflictingComponents(runs: TestRun[]): Set<string> {
+  return new Set(latestCompletedRuns(runs).flatMap((run) => run.status === "conflict" ? run.conflictingComponentIds ?? [] : []));
 }
 
 export function isSubsystem(category: string): boolean {
