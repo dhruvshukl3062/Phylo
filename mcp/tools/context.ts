@@ -41,14 +41,38 @@ export class ToolFailure extends Error {
   }
 }
 
+/** Backend is up but cannot serve Phylo yet: route missing, engine placeholder, store unseeded. */
+const NOT_READY_CODES = new Set([
+  ROUTE_NOT_IMPLEMENTED,
+  "BACKEND_UNREACHABLE",
+  "ENGINE_NOT_IMPLEMENTED",
+  "STORE_NOT_CONFIGURED",
+  "PROJECT_NOT_SEEDED",
+]);
+
+/** Backend identity codes from src/lib/api.ts: the configured token and engineer ID disagree. */
+const IDENTITY_CODES = new Set([
+  "UNAUTHENTICATED",
+  "INVALID_CREDENTIALS",
+  "ENGINEER_MISMATCH",
+  "UNKNOWN_ENGINEER",
+]);
+
 function nextStepFor(error: PhyloApiError): string {
   if (error.code === STATE_VERSION_CONFLICT) {
     return "Tell the engineer the project changed during the command and ask whether to repeat it. Do not retry automatically.";
   }
-  if (error.code === ROUTE_NOT_IMPLEMENTED || error.code === "BACKEND_UNREACHABLE") {
+  if (NOT_READY_CODES.has(error.code)) {
     return (
       "Tell the engineer Phylo is not reachable right now, so nothing was recorded and they should " +
       "keep a note of the change. Do not claim it was saved."
+    );
+  }
+  if (IDENTITY_CODES.has(error.code)) {
+    return (
+      "This is an integration setup problem, not something the engineer said. Tell them Phylo could not " +
+      "verify who is speaking: PHYLO_ENGINEER_ID and PHYLO_API_TOKEN must belong to the same engineer on " +
+      "the project roster. Nothing was recorded."
     );
   }
   return "Tell the engineer the Phylo backend rejected the request, and report the code verbatim.";

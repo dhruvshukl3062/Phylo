@@ -77,6 +77,12 @@ async function startHttp(config: PhyloMcpConfig, port: number): Promise<void> {
         }
       }
 
+      // One line per request so the VoiceOS log view shows whether tools are being called at all.
+      const rpc = body as { method?: string; params?: { name?: string } } | undefined;
+      console.error(
+        `[phylo-mcp] ${req.method} /mcp ${rpc?.method ?? ""}${rpc?.params?.name ? ` ${rpc.params.name}` : ""}`,
+      );
+
       const server = createPhyloMcpServer(config);
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,

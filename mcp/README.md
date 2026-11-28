@@ -33,7 +33,7 @@ This folder is a complete VoiceOS integration: manifest, MCP server and verifica
 | `PHYLO_ENGINEER_ID` | **yes** | — | Identity every commit and test run is attributed to. Must exist in `GET /api/state` → `engineers[].id` |
 | `PHYLO_API_BASE_URL` | no | `http://localhost:3000` | Where the Phylo Next.js app is running |
 | `PHYLO_ENGINEER_NAME` | no | — | Display name, used only in spoken replies and glance cards |
-| `PHYLO_API_TOKEN` | no | — | Sent as `Authorization: Bearer …` when the backend requires auth |
+| `PHYLO_API_TOKEN` | **yes** against the real backend | — | Sent as `Authorization: Bearer …`. The backend maps it to an engineer via its own `PHYLO_ENGINEER_TOKENS=token=engineerId,…`; it must map to the same engineer as `PHYLO_ENGINEER_ID`, or the backend answers `403 ENGINEER_MISMATCH` |
 | `PHYLO_REQUEST_TIMEOUT_MS` | no | `10000` | Per-request timeout |
 | `PHYLO_MCP_TRANSPORT` | no | `stdio` | `stdio` or `http` |
 | `PHYLO_MCP_PORT` | no | `8787` | Port for `http` transport; endpoint is `/mcp` |
@@ -173,17 +173,42 @@ conflict instead of a pass.
 - **The `hosted` runtime is unavailable** (reserved for the VoiceOS App Store backend), so this is
   `local-mcp`, with `remote-mcp` supported by the same server.
 
+## Against the real backend and engine
+
+Verified end to end on `origin/feature/shivam` (Dev 4: routes, Supabase/memory store, token auth)
+with `origin/Shaan`'s engine (Dev 2) overlaid, no stub involved. The full `AGENTS.md` demo ran by
+voice tools alone: read-only simulation left `stateVersion` untouched, Engineer B's two commits
+versioned the motors and staled exactly the downstream tests, *"the motor"* was refused with five
+candidates, and Engineer A's reported pass came back as `conflict` naming both motors.
+
+Backend facts this folder now relies on:
+
+- **Auth is real.** Every write needs `Authorization: Bearer <token>`; the backend resolves the token
+  to an engineer and rejects a body whose `engineerId` differs (`403 ENGINEER_MISMATCH`), an unknown
+  token (`401 INVALID_CREDENTIALS`) and a missing one (`401 UNAUTHENTICATED`, unless the backend's
+  demo switch is on). Configure `PHYLO_API_TOKEN` and `PHYLO_ENGINEER_ID` as a matching pair. Those
+  codes come back to the agent as a setup problem, not as something the engineer said.
+- **Seeded engineer IDs are `engineer-alex`, `engineer-priya`, `engineer-sam`, `engineer-jordan`** (from `src/data/robot.ts`). The local stub uses `eng_a`/`eng_b`.
+- **`501 ENGINE_NOT_IMPLEMENTED`** is what the backend returns while `src/engine` is still the
+  placeholder on its branch; the tools report it as "Phylo is not ready", the same as an unreachable
+  backend. It disappears once Dev 2's engine is merged.
+- Reads and simulations need no token.
+
+Local run of that stack, for reference:
+
+```bash
+# in a checkout of feature/shivam with Shaan's src/engine + src/data copied in
+printf 'PHYLO_STORE=memory\nPHYLO_ENGINEER_TOKENS=tok-a=engineer-alex,tok-b=engineer-priya\nPHYLO_DEMO_ENGINEER_SWITCHING=false\n' > .env.local
+npx next dev --webpack -p 3100
+PHYLO_API_BASE_URL=http://localhost:3100 PHYLO_ENGINEER_ID=engineer-alex PHYLO_API_TOKEN=tok-a bun mcp/verify.ts
+```
+
 ## Coordination
 
-Open items with other branches, none of which block this folder:
+Still open, none blocking this folder:
 
-1. **Backend (Dev 4):** whether `/api/*` requires auth. `PHYLO_API_TOKEN` is wired as a bearer token
-   and simply omitted when unset.
-2. **Backend (Dev 4):** engineer IDs in the seeded roster, so installed integrations can be
-   configured. The stub uses `eng_a` and `eng_b`.
-3. **Engine (Dev 2):** `docs/ENGINE.md` flags that `TestRun` has no field for the reported pass/fail
-   on a conflicting run. `complete_test` sends `result` per the contract and reports the run status it
-   gets back; if the engine starts retaining the reported outcome under a new field, this tool should
-   surface it instead of echoing the request.
-4. **Engine (Dev 2):** which components count as "relevant" for a run snapshot (direct upstream vs.
-   full transitive closure). The tools only display what the backend returns, so either choice works.
+1. **Engine (Dev 2):** `docs/ENGINE.md` flags that `TestRun` has no field for the reported pass/fail
+   on a conflicting run. The engine branch exports `getReportedTestResult`; once it is merged and the
+   backend surfaces that value, `complete_test` should report it instead of echoing the request.
+2. **Merge order:** the backend returns `501` for every write until the engine lands on the same
+   branch. Merging `Shaan` before or together with `feature/shivam` makes the voice path live.
