@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { EngineeringCommit } from "../../../types";
-import { createDevFixture, devId } from "../dev/fixture";
+import { applyCommit } from "../../../engine";
+import { createInitialProjectState } from "../../../data/robot";
+import type { EngineeringCommit, ProjectState } from "../../../types";
 import {
   commitDeltas,
   commitSource,
@@ -16,37 +17,58 @@ import {
   versionDrift,
 } from "../lib";
 
-describe("dashboard display helpers", () => {
-  it("computes metrics from backend statuses without recomputing validity", () => {
-    const state = createDevFixture();
-    state.tests[0].status = "stale";
-    state.tests[1].status = "failed";
-    const m = computeMetrics(state);
-    expect(m.total).toBe(11);
-    expect(m.valid).toBe(9);
-    expect(m.stale).toBe(1);
-    expect(m.failed).toBe(1);
-    expect(m.validityPercent).toBe(82);
-    expect(m.latestCommit?.revision).toBe(3);
+// The shared seed robot (src/data/robot.ts) with one real engineering commit applied by the engine.
+function withMotorSwap(): { state: ProjectState; commit: EngineeringCommit } {
+  const seed = createInitialProjectState();
+  return applyCommit(
+    seed,
+    {
+      engineerId: seed.engineers[0].id,
+      message: "Replaced front-left motor",
+      changes: [{ componentId: "front-left-motor", action: "replaced" }],
+      expectedStateVersion: seed.stateVersion,
+    },
+    { id: "commit-test-1", timestamp: "2026-01-01T10:00:00.000Z" },
+  );
+}
+
+describe("dashboard display helpers on the shared seed", () => {
+  it("reports metrics straight from backend statuses", () => {
+    const seed = createInitialProjectState();
+    const m = computeMetrics(seed);
+    expect(m.total).toBe(seed.tests.length);
+    expect(m.valid).toBe(seed.tests.length);
+    expect(m.validityPercent).toBe(100);
+    expect(m.latestCommit).toBeNull();
+
+    const { state } = withMotorSwap();
+    const after = computeMetrics(state);
+    expect(after.stale).toBe(state.tests.filter((t) => t.status === "stale").length);
+    expect(after.stale).toBeGreaterThan(0);
+    expect(after.latestCommit?.message).toBe("Replaced front-left motor");
   });
 
-  it("reports version drift against a snapshot", () => {
-    const state = createDevFixture();
-    const index = indexState(state);
-    index.components.set(devId("motor-fl"), { ...index.components.get(devId("motor-fl"))!, version: 2 });
-    expect(versionDrift({ [devId("motor-fl")]: 1, [devId("battery")]: 1 }, index)).toEqual([{ componentId: devId("motor-fl"), from: 1, to: 2 }]);
+  it("explains why a test is stale from the engine's versions", () => {
+    const { state, commit } = withMotorSwap();
+    const testId = commit.affectedTestIds[0];
+    const test = state.tests.find((t) => t.id === testId)!;
+    expect(test.status).toBe("stale");
+    expect(versionDrift(test.verifiedVersions, indexState(state))).toContainEqual({ componentId: "front-left-motor", from: 1, to: 2 });
+    expect(invalidatingCommit(state, testId)?.id).toBe("commit-test-1");
+    expect(commitDeltas(commit)).toEqual([{ componentId: "front-left-motor", from: 1, to: 2 }]);
   });
 
-  it("finds the most recent commit that invalidated a test", () => {
-    const state = createDevFixture();
-    expect(invalidatingCommit(state, devId("t-arm"))?.id).toBe("cmt-0003");
-    expect(invalidatingCommit(state, devId("t-vision"))).toBeNull();
+  it("gets dependency paths from the real engine", () => {
+    const { state, commit } = withMotorSwap();
+    const path = safeExplain(state, "front-left-motor", commit.affectedTestIds[0]);
+    expect(path?.[0]).toBe("front-left-motor");
+    expect(path?.at(-1)).toBe(commit.affectedTestIds[0]);
   });
 
   it("only labels voice commits when the backend says so", () => {
-    const base = createDevFixture().commits[0];
-    expect(commitSource(base)).toBe("unknown");
-    expect(commitSource({ ...base, source: "voice" } as EngineeringCommit)).toBe("voice");
+    const { commit } = withMotorSwap();
+    expect(commitSource(commit)).toBe("unknown");
+    expect(commitSource({ ...commit, source: "voice" } as EngineeringCommit)).toBe("voice");
   });
 
   it("keeps the latest run per test", () => {
@@ -58,14 +80,9 @@ describe("dashboard display helpers", () => {
   });
 
   it("formats small values", () => {
-    expect(initials("Priya Shah")).toBe("PS");
+    expect(initials("Priya Patel")).toBe("PP");
     expect(initials("vineet")).toBe("VI");
     expect(formatMinutes(95)).toBe("1 h 35 min");
     expect(timeAgo("2026-01-01T10:00:00Z", Date.parse("2026-01-01T10:05:00Z"))).toBe("5m ago");
-    expect(commitDeltas(createDevFixture().commits[0])).toEqual([{ componentId: devId("can-bus"), from: 1, to: 2 }]);
-  });
-
-  it("does not throw while the engine is still a placeholder", () => {
-    expect(() => safeExplain(createDevFixture(), devId("motor-fl"), devId("t-auto-nav"))).not.toThrow();
   });
 });

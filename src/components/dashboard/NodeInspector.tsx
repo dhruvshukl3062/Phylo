@@ -35,30 +35,30 @@ export function NodeInspector({
   const dotColor = test ? STATUS_META[test.status].color : lastChange && lastChange.affectedTestIds.some((t) => index.tests.get(t)?.status === "stale") ? "var(--color-warn)" : "var(--color-ok)";
 
   return (
-    <div className="absolute bottom-4 left-4 z-20 w-[340px] rounded-[12px] border border-line bg-panel/95 p-4 shadow-[0_12px_40px_rgba(0,0,0,0.5)] backdrop-blur">
+    <div className="absolute bottom-14 left-4 z-20 w-[268px] max-w-[calc(100%-2rem)] rounded-[10px] border border-line bg-panel/95 p-3 text-[12.5px] shadow-[0_12px_40px_rgba(0,0,0,0.5)] backdrop-blur">
       <div className="flex items-center gap-2.5">
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: dotColor }} />
-        <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{component?.name ?? test?.name}</span>
-        <Mono className="text-faint">{id}</Mono>
+        <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{component?.name ?? test?.name}</span>
+        <Mono className="max-w-[90px] truncate text-faint">{id}</Mono>
         <button onClick={onClose} className="text-faint hover:text-fg" title="Close">
           <X size={14} />
         </button>
       </div>
 
-      <dl className="mt-3 flex flex-col gap-2 text-[13px]">
+      <dl className="mt-2 flex flex-col gap-1.5 text-[12.5px]">
         {component && (
           <>
             <Row label="Version">
               {lastChange && lastChange.beforeVersions[id] !== undefined ? (
-                <Mono className="text-[13px]">
+                <Mono className="text-[12px]">
                   <span className="text-faint line-through">v{lastChange.beforeVersions[id]}</span> → <span className="text-warn">v{component.version}</span>
                 </Mono>
               ) : (
-                <Mono className="text-[13px]">v{component.version}</Mono>
+                <Mono className="text-[12px]">v{component.version}</Mono>
               )}
             </Row>
             <Row label={lastChange ? "Downstream" : "Feeds"}>
-              <Mono className="text-[13px]">
+              <Mono className="text-[12px]">
                 {lastChange ? lastChange.affectedComponentIds.filter((c) => c !== id).length : directDependents(state, id).length} components
               </Mono>
             </Row>
@@ -85,7 +85,7 @@ export function NodeInspector({
               <StatusPill status={test.status} />
             </Row>
             <Row label="Duration">
-              <Mono className="text-[13px]">{test.durationMinutes} min</Mono>
+              <Mono className="text-[12px]">{test.durationMinutes} min</Mono>
             </Row>
             <Row label="Depends on">{directUpstream(state, id).map((x) => nodeName(index, x)).join(", ") || "—"}</Row>
             {stale && (
@@ -99,7 +99,7 @@ export function NodeInspector({
         )}
       </dl>
 
-      <div className="mt-3.5 flex gap-1.5">
+      <div className="mt-2.5 flex gap-1.5">
         {component && <Button onClick={() => onSimulate(id)}>Simulate a change</Button>}
         {test && <Button onClick={onOpenTests}>Open in verification</Button>}
       </div>

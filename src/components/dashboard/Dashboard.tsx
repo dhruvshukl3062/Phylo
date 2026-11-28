@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { ApiError, ComponentChange, SimulationResult, TestResult } from "../../types";
 import { CommitTimeline } from "./CommitTimeline";
-import { USING_DEV_MOCK, useDashboardState } from "./dataSource";
+import { useDashboardState } from "./dataSource";
 import { useArrivals, useNow, useStoredState } from "./hooks";
 import { commitSource, computeMetrics, indexState, versionDrift } from "./lib";
 import { NodeInspector } from "./NodeInspector";
@@ -167,17 +167,17 @@ export function Dashboard() {
               </div>
             )}
 
-            <div className="grid flex-1 gap-px bg-line xl:min-h-0 xl:grid-cols-[minmax(0,1fr)_460px]">
+            <div className="grid flex-1 grid-cols-[minmax(0,1fr)] gap-px bg-line xl:min-h-0 xl:grid-cols-[minmax(0,1fr)_460px]">
               {/* Left: graph over verification + simulation */}
-              <div className="grid gap-px bg-line xl:min-h-0 xl:grid-rows-[minmax(0,1fr)_minmax(0,360px)]">
+              <div className="grid min-w-0 gap-px bg-line xl:min-h-0 xl:grid-rows-[minmax(0,1fr)_minmax(0,330px)]">
                 <section
                   id="section-graph"
                   className={`relative flex h-[520px] min-w-0 flex-col bg-panel transition-shadow duration-700 xl:h-auto xl:min-h-0 ${
                     isFlash("graph") ? "shadow-[inset_0_0_0_1px_var(--color-run)]" : ""
                   }`}
                 >
-                  <div className="flex h-11 shrink-0 items-center gap-3 border-b border-line px-4">
-                    <h2 className="text-[13.5px] font-medium whitespace-nowrap">{view === "graph" ? "Dependency graph" : "Robot schematic"}</h2>
+                  <div className="flex h-11 shrink-0 items-center gap-3 overflow-hidden border-b border-line px-4">
+                    <h2 className="truncate text-[13.5px] font-medium whitespace-nowrap">{view === "graph" ? "Dependency graph" : "Robot schematic"}</h2>
                     <Segmented
                       value={view}
                       onChange={(v) => setView(v)}
@@ -189,7 +189,12 @@ export function Dashboard() {
                     <Legend />
                     {busy && <RefreshCw size={12} className="animate-spin text-faint" />}
                   </div>
-                  <div className="relative min-h-0 flex-1 bg-[radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:22px_22px]">
+                  <div
+                    className={`relative min-h-0 flex-1 bg-[radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:22px_22px] ${
+                      // The graph shrinks to fit; the robot view keeps its natural height and scrolls inside the panel.
+                      view === "graph" ? "overflow-hidden [&>*]:!min-h-0" : "overflow-y-auto"
+                    }`}
+                  >
                     {view === "graph" ? (
                       <DependencyGraph state={state} highlightedNodeIds={highlight.ids} selectedNodeId={selectedNodeId} onNodeSelect={(id) => setSelectedNodeId((c) => (c === id ? undefined : id))} />
                     ) : (
@@ -230,7 +235,7 @@ export function Dashboard() {
                   </div>
                 </section>
 
-                <div className="grid gap-px bg-line md:grid-cols-2 xl:min-h-0">
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-px bg-line md:grid-cols-2 xl:min-h-0">
                   <div className="h-[420px] xl:h-auto xl:min-h-0">
                     <VerificationPanel
                       state={state}
@@ -263,7 +268,7 @@ export function Dashboard() {
                       busy={busy}
                       flash={isFlash("simulate")}
                       onCommit={async (changes: ComponentChange[], message: string) => {
-                        await act(() => data.commitChanges({ engineerId: actingId, message, changes }));
+                        await act(() => data.commitChanges({ engineerId: actingId, message, changes, source: "dashboard" }));
                       }}
                     />
                   </div>
@@ -335,11 +340,9 @@ function LoadingOrError({ loading, error, onRetry }: { loading: boolean; error: 
           <AlertTriangle size={22} className="mx-auto text-bad" />
           <p className="mt-2 text-[13px] font-medium">Can&apos;t load project state</p>
           <p className="mt-1 text-[12px] text-muted">{error}</p>
-          {!USING_DEV_MOCK && (
-            <p className="mt-2 text-[11.5px] text-faint">
-              The backend hook isn&apos;t connected yet. Run with <Mono>NEXT_PUBLIC_PHYLO_MOCK=1</Mono> for development data.
-            </p>
-          )}
+          <p className="mt-2 text-[11.5px] text-faint">
+            Check that <Mono>.env.local</Mono> has the Supabase values and the server was restarted after adding it.
+          </p>
           <div className="mt-3">
             <Button onClick={onRetry}>
               <RefreshCw size={11} /> Retry

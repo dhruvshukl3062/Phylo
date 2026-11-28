@@ -4,7 +4,6 @@ import { AlertTriangle, Beaker, Bot, ChevronsUpDown, FlaskConical, GitCommitHori
 import type { ReactNode } from "react";
 
 import type { Engineer, ProjectState } from "../../types";
-import { USING_DEV_MOCK } from "./dataSource";
 import type { DashboardMetrics, NodeIndex } from "./lib";
 import { commitSource, invalidatingCommit, nodeName, timeAgo } from "./lib";
 import { Avatar } from "./ui";
@@ -62,9 +61,7 @@ export function Sidebar({
       <div className="flex h-12 items-center gap-2 border-b border-line px-4">
         <PhyloMark />
         <span className="text-[14px] font-semibold tracking-tight">Phylo</span>
-        <span className="ml-auto rounded-[4px] border border-line px-1.5 font-mono text-[10px] text-faint" title={USING_DEV_MOCK ? "NEXT_PUBLIC_PHYLO_MOCK=1" : undefined}>
-          {USING_DEV_MOCK ? "dev data" : "beta"}
-        </span>
+        <span className="ml-auto rounded-[4px] border border-line px-1.5 font-mono text-[10px] text-faint">beta</span>
       </div>
 
       <div className="p-2">
