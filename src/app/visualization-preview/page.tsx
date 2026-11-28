@@ -1,11 +1,15 @@
 "use client";
 
-import { Box, Check, CircleDashed, CircuitBoard, FlaskConical, GitCommitHorizontal, GitFork, RotateCcw, ShieldAlert, TriangleAlert, Workflow, Wrench, X } from "lucide-react";
+import { Box, Check, CircleDashed, CircuitBoard, FlaskConical, GitCommitHorizontal, GitFork, Layers3, RotateCcw, ShieldAlert, TriangleAlert, Workflow, Wrench, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { DependencyGraph, RobotModel } from "../../components/visualization";
+import { createInitialProjectState } from "../../data/robot";
+import { getReportedTestResult } from "../../engine";
 import type { SimulationResult, TestResponse } from "../../types";
-import { DEMO, playCalibrationConflict, previewEngine, previewSourceLabel, replaceFrontLeftMotor, simulateBatteryReplacement } from "./preview-engine";
+import {
+  applyDemoCommit, calibrationTiming, DEMO_BATTERY_ID, playCalibrationConflict, simulateBatteryReplacement, type DemoCommit,
+} from "./preview-scenarios";
 import styles from "./preview.module.css";
 
 const baselineNotice = "Independent project snapshot loaded.";
@@ -20,7 +24,7 @@ const legend = [
 ];
 
 export default function VisualizationPreview() {
-  const [state, setState] = useState(() => previewEngine.createInitialProjectState());
+  const [state, setState] = useState(createInitialProjectState);
   const [selectedId, setSelectedId] = useState<string>();
   const [simulation, setSimulation] = useState<SimulationResult>();
   const [conflict, setConflict] = useState<TestResponse>();
@@ -33,44 +37,46 @@ export default function VisualizationPreview() {
     return () => pending.forEach(clearTimeout);
   }, []);
 
-  function playCommit() {
-    const next = replaceFrontLeftMotor(previewEngine, state, new Date().toISOString());
+  function playCommit(scenario: DemoCommit) {
+    const { state: next, commit } = applyDemoCommit(state, scenario, new Date().toISOString());
     setSimulation(undefined);
     setConflict(undefined);
-    setSelectedId(DEMO.motor);
-    setState(next.state);
-    const { affectedComponentIds, affectedTestIds } = next.commit;
-    setNotice(`Alex replaced the front-left motor. ${affectedComponentIds.length} affected components, ${affectedTestIds.length} affected tests.`);
+    setSelectedId(commit.changes[0]?.componentId);
+    setState(next);
+    setNotice(`${commit.author.name} · ${commit.message} · ${commit.affectedComponentIds.length} affected components · ${commit.affectedTestIds.length} affected tests`);
   }
 
   function showSimulation() {
     if (simulation) {
       setSimulation(undefined);
     } else {
-      setSimulation(simulateBatteryReplacement(previewEngine, state));
-      setSelectedId(DEMO.battery);
+      setSimulation(simulateBatteryReplacement(state));
+      setSelectedId(DEMO_BATTERY_ID);
     }
   }
 
   function playConflict() {
-    const sequence = playCalibrationConflict(previewEngine, state, Date.now());
+    const sequence = playCalibrationConflict(state, Date.now());
+    const { engineerId, testId } = sequence.started.run;
+    const engineerName = state.engineers.find(({ id }) => id === engineerId)?.name ?? engineerId;
+    const testName = state.tests.find(({ id }) => id === testId)?.name ?? testId;
     setSimulation(undefined);
     setConflict(undefined);
     setConflictRunning(true);
-    setSelectedId(DEMO.calibration);
+    setSelectedId(testId);
     setState(sequence.started.state);
-    setNotice("Priya starts drivetrain calibration and records the component versions.");
+    setNotice(`${engineerName} starts ${testName.toLowerCase()} and records the component versions.`);
     timers.current.push(setTimeout(() => {
       setState(sequence.changed.state);
-      setNotice("Alex replaces the front-left motor while calibration is running.");
-    }, 650));
+      setNotice(`${sequence.changed.commit.author.name} replaces the front-left motor while calibration is running.`);
+    }, calibrationTiming.changeAt));
     timers.current.push(setTimeout(() => {
       setState(sequence.completed.state);
       setConflict(sequence.completed);
       setConflictRunning(false);
-      setNotice("Priya reports calibration complete. The motor version changed during the run.");
+      setNotice(`${engineerName} reports calibration complete. The motor version changed during the run.`);
       timers.current.length = 0;
-    }, 1850));
+    }, calibrationTiming.completeAt));
   }
 
   function reset() {
@@ -80,7 +86,7 @@ export default function VisualizationPreview() {
     setSimulation(undefined);
     setConflict(undefined);
     setSelectedId(undefined);
-    setState(previewEngine.createInitialProjectState());
+    setState(createInitialProjectState());
     setNotice(baselineNotice);
   }
 
@@ -92,14 +98,14 @@ export default function VisualizationPreview() {
   };
   const selected = state.components.find(({ id }) => id === selectedId) ?? state.tests.find(({ id }) => id === selectedId);
   const conflictTest = conflict?.state.tests.find(({ id }) => id === conflict.run.testId);
-  const reportedResult = conflict && previewEngine.getReportedTestResult(conflict.run);
+  const reportedResult = conflict && getReportedTestResult(conflict.run);
 
   return (
     <main className={styles.preview}>
       <header className={styles.topbar}>
         <div className={styles.topbarInner}>
           <div className={styles.brand}><span className={styles.brandIcon}><GitFork size={19} aria-hidden="true" /></span><strong>Phylo</strong><span className={styles.separator} /><span>Visualization preview</span></div>
-          <span className={styles.local}><span aria-hidden="true" /> {previewSourceLabel}</span>
+          <span className={styles.local}><span aria-hidden="true" /> Local engine</span>
         </div>
       </header>
 
@@ -118,7 +124,8 @@ export default function VisualizationPreview() {
         <section className={styles.demo} aria-labelledby="demo-heading">
           <div className={styles.demoHeader}><h2 id="demo-heading">Demo controls</h2><button type="button" className={styles.reset} onClick={reset}><RotateCcw size={14} aria-hidden="true" />Reset preview</button></div>
           <div className={styles.actions}>
-            <button type="button" onClick={playCommit} disabled={conflictRunning}><Wrench size={16} aria-hidden="true" />Replace front-left motor</button>
+            <button type="button" onClick={() => playCommit("motor")} disabled={conflictRunning}><Wrench size={16} aria-hidden="true" />Replace front-left motor</button>
+            <button type="button" onClick={() => playCommit("sensors")} disabled={conflictRunning}><Layers3 size={16} aria-hidden="true" />Replace camera and LiDAR</button>
             <button type="button" onClick={showSimulation} aria-pressed={!!simulation} disabled={conflictRunning}><FlaskConical size={16} aria-hidden="true" />Simulate battery replacement</button>
             <button type="button" onClick={playConflict} disabled={conflictRunning}><ShieldAlert size={16} aria-hidden="true" />Verification conflict</button>
           </div>
@@ -132,7 +139,7 @@ export default function VisualizationPreview() {
                 <strong>{conflictTest?.name ?? "Calibration"}</strong>
                 <span>Run <b data-result={conflict.run.status}>{conflict.run.status}</b></span>
                 {reportedResult && <span>Reported result <b data-result={reportedResult}>{reportedResult}</b></span>}
-                {conflictTest && <span>Verification <b data-result={conflictTest.status}>{conflictTest.status}</b></span>}
+                {conflictTest && <span>Verification <b data-result={conflictTest.status}>{conflictTest.status}</b> · {conflictTest.durationMinutes} min</span>}
               </div>
               {conflict.run.conflictingComponentIds?.map((id) => {
                 const part = conflict.state.components.find((component) => component.id === id);

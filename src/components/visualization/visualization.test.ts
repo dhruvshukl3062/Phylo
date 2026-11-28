@@ -3,18 +3,19 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
-import { playCalibrationConflict, previewEngine, replaceFrontLeftMotor, simulateBatteryReplacement } from "../../app/visualization-preview/preview-engine";
+import { applyDemoCommit, playCalibrationConflict, simulateBatteryReplacement } from "../../app/visualization-preview/preview-scenarios";
+import { createInitialProjectState } from "../../data/robot";
+import { getReportedTestResult } from "../../engine";
 import { conflictedTests, conflictingComponents, edgeId, focusTopologyKey, getPropagation, graphBounds, layoutTopology, neighborsOf, topologyKey } from "./graph-model";
-import { matchRobotRegions, partTone, ROBOT_REGION_IDS, type PartAppearance } from "./robot-model";
+import { matchRobotRegions, NAVIGATION_HARDWARE, partTone, ROBOT_REGION_IDS, type PartAppearance } from "./robot-model";
 import { assemblyBounds, buildRobotAssembly, frameAssembly } from "./robot-scene";
 import { RobotSchematic } from "./RobotSchematic";
 
 const timestamp = "2026-11-28T15:00:00.000Z";
-const initial = () => previewEngine.createInitialProjectState();
 
 describe("visualization contracts", () => {
   it("matches all 16 exact component IDs in both robot views", () => {
-    const state = initial();
+    const state = createInitialProjectState();
     const matched = matchRobotRegions(state.components);
     expect(new Set(state.components.map(({ id }) => id))).toEqual(new Set(ROBOT_REGION_IDS));
     expect(matched.size).toBe(16);
@@ -32,6 +33,9 @@ describe("visualization contracts", () => {
     const assembly = buildRobotAssembly();
     expect(assembly.flatMap(({ id }) => id ? [id] : []).sort())
       .toEqual(ROBOT_REGION_IDS.filter((id) => id !== "navigation").sort());
+    expect(NAVIGATION_HARDWARE.every((id) => matched.has(id) && state.dependencies.some(({ source, target }) => (
+      source === id && target === "navigation"
+    )))).toBe(true);
     expect(assembly.filter(({ id }) => !id)).toHaveLength(4);
     expect(assembly.every(({ batches, box }) => batches.length > 1 && !box.isEmpty())).toBe(true);
     for (const item of assembly) for (const { geometry } of item.batches) geometry.dispose();
@@ -73,8 +77,8 @@ describe("visualization contracts", () => {
   });
 
   it("keeps the 26-node, 29-edge layout stable across versions, statuses and ordering", () => {
-    const state = initial();
-    const { state: next } = replaceFrontLeftMotor(previewEngine, state, timestamp);
+    const state = createInitialProjectState();
+    const { state: next } = applyDemoCommit(state, "motor", timestamp);
     const reordered = {
       ...next,
       components: [...next.components].reverse(),
@@ -84,6 +88,8 @@ describe("visualization contracts", () => {
     const baseline = layoutTopology(topologyKey(state));
     expect(baseline.positions.size).toBe(26);
     expect(baseline.edges).toHaveLength(29);
+    expect(new Set(baseline.edges.map(({ source, target }) => edgeId(source, target))))
+      .toEqual(new Set(state.dependencies.map(({ source, target }) => edgeId(source, target))));
     const bounds = graphBounds(baseline.positions);
     expect(bounds?.width).toBeGreaterThan(196);
     expect(bounds?.height).toBeGreaterThan(60);
@@ -102,9 +108,10 @@ describe("visualization contracts", () => {
   });
 
   it("increments only the changed motor and stages the stated downstream impact", () => {
-    const state = initial();
+    const state = createInitialProjectState();
     const { edges } = layoutTopology(topologyKey(state));
-    const { state: next, commit } = replaceFrontLeftMotor(previewEngine, state, timestamp);
+    const { state: next, commit } = applyDemoCommit(state, "motor", timestamp);
+    expect(commit.author.name).toBe("Alex Chen");
     expect(new Set(commit.affectedComponentIds)).toEqual(new Set(["front-left-motor", "drivetrain", "navigation"]));
     expect(new Set(commit.affectedTestIds)).toEqual(new Set(["drivetrain-calibration", "navigation-localization"]));
     const previousVersions = new Map(state.components.map(({ id, version }) => [id, version]));
@@ -125,9 +132,28 @@ describe("visualization contracts", () => {
     expect(bounded.edgeStages.has(edgeId("navigation", "navigation-localization"))).toBe(false);
   });
 
+  it("propagates both branches of a single camera and LiDAR commit", () => {
+    const state = createInitialProjectState();
+    const { state: next, commit } = applyDemoCommit(state, "sensors", timestamp);
+    expect(commit.author.name).toBe("Jordan Kim");
+    expect(next.revision).toBe(1);
+    expect(next.stateVersion).toBe(1);
+    expect(commit.beforeVersions).toEqual({ camera: 1, lidar: 1 });
+    expect(commit.afterVersions).toEqual({ camera: 2, lidar: 2 });
+    expect(new Set(commit.affectedComponentIds)).toEqual(new Set(["camera", "lidar", "navigation"]));
+    expect(new Set(next.tests.filter(({ status }) => status === "stale").map(({ id }) => id)))
+      .toEqual(new Set(["camera-calibration", "lidar-alignment", "navigation-localization"]));
+    expect(next.components.find(({ id }) => id === "navigation")?.version).toBe(1);
+    const propagation = getPropagation(next.dependencies, commit);
+    expect(propagation.modified).toEqual(new Set(["camera", "lidar"]));
+    expect(propagation.edgeStages.get(edgeId("camera", "navigation"))).toBe(0);
+    expect(propagation.edgeStages.get(edgeId("lidar", "navigation"))).toBe(0);
+    expect(propagation.nodeStages.get("navigation-localization")).toBe(2);
+  });
+
   it("does not loop through cyclic reported impacts", () => {
-    const state = initial();
-    const { commit } = replaceFrontLeftMotor(previewEngine, state, timestamp);
+    const state = createInitialProjectState();
+    const { commit } = applyDemoCommit(state, "motor", timestamp);
     const { edges } = layoutTopology(topologyKey(state));
     const propagation = getPropagation([...edges, { source: "navigation", target: "front-left-motor" }], commit);
     expect(propagation.edgeStages.has(edgeId("navigation", "front-left-motor"))).toBe(false);
@@ -135,26 +161,31 @@ describe("visualization contracts", () => {
   });
 
   it("reports the read-only battery simulation as 11 components, seven tests and 50 minutes", () => {
-    const state = initial();
+    const state = createInitialProjectState();
     const original = structuredClone(state);
-    const simulation = simulateBatteryReplacement(previewEngine, state);
+    const simulation = simulateBatteryReplacement(state);
     const ids = new Set([...simulation.affectedComponentIds, ...simulation.affectedTestIds]);
     expect(new Set(simulation.affectedComponentIds).size).toBe(11);
     expect(new Set(simulation.affectedTestIds).size).toBe(7);
     expect(simulation.estimatedRetestMinutes).toBe(50);
+    expect(simulation.dependencyPaths).toHaveLength(7);
+    expect(simulation.dependencyPaths.every((path) => path[0] === "battery" && path.slice(1).every((target, i) => (
+      state.dependencies.some((dependency) => dependency.source === path[i] && dependency.target === target)
+    )))).toBe(true);
     expect(layoutTopology(focusTopologyKey(topologyKey(state), ids)).positions.size).toBe(18);
     expect(state).toEqual(original);
   });
 
   it("retains the reported pass, captured version and stale verification after the conflict", () => {
-    const state = initial();
+    const state = createInitialProjectState();
     const original = structuredClone(state);
-    const { started, changed, completed } = playCalibrationConflict(previewEngine, state, Date.parse(timestamp));
+    const { started, changed, completed } = playCalibrationConflict(state, Date.parse(timestamp));
     expect(started.run.engineerId).toBe("engineer-priya");
     expect(changed.commit.author.id).toBe("engineer-alex");
     expect(completed.run.engineerId).toBe("engineer-priya");
     expect(completed.run.status).toBe("conflict");
-    expect(previewEngine.getReportedTestResult(completed.run)).toBe("passed");
+    expect(getReportedTestResult(completed.run)).toBe("passed");
+    expect(started.state.tests.find(({ id }) => id === "drivetrain-calibration")?.status).toBe("pending");
     expect(completed.run.conflictingComponentIds).toEqual(["front-left-motor"]);
     const captured = completed.run.componentVersions["front-left-motor"];
     expect(captured).toBe(state.components.find(({ id }) => id === "front-left-motor")?.version);
@@ -165,6 +196,19 @@ describe("visualization contracts", () => {
     expect(completed.state.revision).toBe(state.revision + 1);
     expect(completed.state.stateVersion).toBe(state.stateVersion + 3);
     expect(state).toEqual(original);
-    expect(initial().components).not.toBe(state.components);
+  });
+
+  it("resets to a fresh engineering seed after commits and a completed test run", () => {
+    const baseline = createInitialProjectState();
+    const updated = applyDemoCommit(baseline, "sensors", timestamp).state;
+    const { completed } = playCalibrationConflict(updated, Date.parse(timestamp));
+    const reset = createInitialProjectState();
+    expect(completed.state.commits).toHaveLength(2);
+    expect(completed.state.testRuns).toHaveLength(1);
+    expect(reset).toEqual(baseline);
+    expect(reset.components).not.toBe(baseline.components);
+    expect(reset.tests.find(({ id }) => id === "drivetrain-calibration")).toMatchObject({
+      durationMinutes: 12, status: "valid", verifiedVersions: { "front-left-motor": 1 },
+    });
   });
 });
