@@ -15,7 +15,7 @@
   height: 100%;
   min-height: 470px;
   overflow: hidden;
-  background: radial-gradient(ellipse at 52% 40%, #171f30, #0f1520 78%);
+  background: radial-gradient(ellipse at 52% 40%, #1b1c20, #131416 78%);
 }
 
 .graph > :global(.react-flow) { --xy-background-color: transparent; position: absolute; inset: 0; }
@@ -61,9 +61,9 @@
   bottom: 12px;
   display: flex;
   padding: 2px;
-  border: 1px solid #324158;
-  border-radius: 8px;
-  background: #141d2b;
+  border: 1px solid #2b2d31;
+  border-radius: 6px;
+  background: #18191c;
   box-shadow: 0 3px 12px #070c1480;
 }
 
@@ -84,7 +84,7 @@
 
 .node {
   --node-accent: #7187a6;
-  --node-border: #354760;
+  --node-border: #34373e;
   position: relative;
   display: flex;
   align-items: center;
@@ -94,17 +94,17 @@
   padding: 0 11px;
   border: 1px solid var(--node-border);
   border-radius: 9px;
-  background: linear-gradient(150deg, #1b283a, #151f30 86%);
+  background: linear-gradient(150deg, #1f2125, #1a1b1f 86%);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
   pointer-events: auto;
-  box-shadow: 0 4px 11px #070d1880;
+  box-shadow: 0 4px 11px #00000066;
   transition: border-color 180ms, background-color 180ms, box-shadow 180ms;
 }
 
-.node[data-kind="subsystem"] { --node-accent: #a7bfe0; background: linear-gradient(145deg, #25334b, #172338); }
-.node[data-kind="test"] { --node-accent: var(--status-color, #a5b1c4); background: linear-gradient(145deg, #1b2434, #151e2d); }
+.node[data-kind="subsystem"] { --node-accent: #a7bfe0; background: linear-gradient(145deg, #26282d, #1d1f23); }
+.node[data-kind="test"] { --node-accent: var(--status-color, #a5b1c4); background: linear-gradient(145deg, #1e2024, #191a1e); }
 .node[data-status="valid"], .status[data-status="valid"] { --status-color: #78dcb4; }
 .node[data-status="stale"], .status[data-status="stale"] { --status-color: #f1c282; }
 .node[data-status="failed"], .status[data-status="failed"] { --status-color: #ff9fa1; }
@@ -188,7 +188,7 @@
 
 .robotTooltip { position: absolute; z-index: 2; right: 10px; bottom: 10px; display: grid; gap: 3px; max-width: 75%; padding: 7px 9px; border: 1px solid #466184; border-radius: 6px; background: #142137; color: #e6efff; box-shadow: 0 5px 15px #070c1690; font-size: 11px; pointer-events: none; }
 .robotTooltip span { color: #b7c9e5; font: 10px ui-monospace, monospace; }
-.robotInspector { display: flex; flex: 0 0 auto; align-items: flex-start; gap: 11px; min-height: 91px; padding: 13px 15px; border-top: 1px solid var(--line); background: #151e2d; }
+.robotInspector { display: flex; flex: 0 0 auto; align-items: flex-start; gap: 11px; min-height: 91px; padding: 13px 15px; border-top: 1px solid #2b2d31; background: #18191c; }
 .inspectorIcon { display: grid; flex: 0 0 32px; width: 32px; height: 32px; place-items: center; border: 1px solid #394e6c; border-radius: 6px; background: #1d2d45; color: #a3c4f3; }
 .inspectorHeading { display: flex; align-items: center; gap: 7px; color: #e9f0fc; font-size: 13px; }
 .inspectorHeading span { padding: 1px 4px; border: 1px solid #415574; border-radius: 3px; color: #b4cdf3; font: 10px ui-monospace, monospace; }
@@ -210,8 +210,8 @@
   justify-content: space-between;
   gap: 7px;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
-  background: #131d2b;
+  border-bottom: 1px solid #2b2d31;
+  background: #18191c;
 }
 
 .modeButtons,
@@ -219,9 +219,9 @@
   display: inline-flex;
   gap: 3px;
   padding: 3px;
-  border: 1px solid #34435a;
-  border-radius: 7px;
-  background: #131d2c;
+  border: 1px solid #2b2d31;
+  border-radius: 6px;
+  background: #101113;
 }
 
 .modeButtons button,
@@ -236,16 +236,16 @@
 .modeButtons button:hover,
 .graphModes button:not(:disabled):hover { color: #eff6ff; background: #243751; }
 .modeButtons button[aria-pressed="true"],
-.graphModes button[aria-pressed="true"] { background: #293e5c; color: #d9eaff; }
+.graphModes button[aria-pressed="true"] { background: #26282d; color: #ededef; }
 .graphModes button:disabled { opacity: .38; cursor: default; }
 
 .robotToolbar select {
   max-width: 100%;
   min-width: 0;
   padding: 4px 7px;
-  border: 1px solid #3a4c66;
+  border: 1px solid #2b2d31;
   border-radius: 5px;
-  background: #172438;
+  background: #202226;
   color: #c7d7ed;
   font-size: 11px;
 }
