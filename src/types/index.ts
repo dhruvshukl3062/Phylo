@@ -1,0 +1,137 @@
+export type ComponentVersions = Partial<Record<string, number>>;
+export type VerificationStatus = "valid" | "stale" | "failed" | "pending";
+export type TestRunStatus = "running" | "passed" | "failed" | "conflict";
+export type TestResult = "passed" | "failed";
+export type DependencyPath = string[];
+
+export interface Engineer {
+  id: string;
+  name: string;
+  role: string;
+}
+
+export interface Component {
+  id: string;
+  name: string;
+  category: string;
+  version: number;
+  description: string;
+}
+
+export interface Dependency {
+  /** Upstream component ID. */
+  source: string;
+  /** Downstream component or verification test ID. */
+  target: string;
+}
+
+export interface VerificationTest {
+  id: string;
+  name: string;
+  description: string;
+  status: VerificationStatus;
+  durationMinutes: number;
+  verifiedVersions: ComponentVersions;
+}
+
+export interface ComponentChange {
+  componentId: string;
+  action: string;
+  description?: string;
+}
+
+export interface EngineeringCommit {
+  id: string;
+  revision: number;
+  author: Engineer;
+  message: string;
+  reason?: string;
+  timestamp: string;
+  changes: ComponentChange[];
+  affectedComponentIds: string[];
+  affectedTestIds: string[];
+  beforeVersions: ComponentVersions;
+  afterVersions: ComponentVersions;
+}
+
+export interface TestRun {
+  id: string;
+  testId: string;
+  engineerId: string;
+  startedAt: string;
+  completedAt?: string;
+  componentVersions: ComponentVersions;
+  status: TestRunStatus;
+  conflictingComponentIds?: string[];
+}
+
+export interface ProjectState {
+  revision: number;
+  stateVersion: number;
+  components: Component[];
+  dependencies: Dependency[];
+  tests: VerificationTest[];
+  testRuns: TestRun[];
+  commits: EngineeringCommit[];
+  engineers: Engineer[];
+}
+
+export interface AffectedNodes {
+  affectedComponentIds: string[];
+  affectedTestIds: string[];
+}
+
+export interface SimulationResult extends AffectedNodes {
+  estimatedRetestMinutes: number;
+  dependencyPaths: DependencyPath[];
+}
+
+export interface CommitRequest {
+  engineerId: string;
+  message: string;
+  reason?: string;
+  changes: ComponentChange[];
+  expectedStateVersion: number;
+}
+
+export interface StartTestRequest {
+  action: "start";
+  testId: string;
+  engineerId: string;
+  expectedStateVersion: number;
+}
+
+export interface CompleteTestRequest {
+  action: "complete";
+  runId: string;
+  engineerId: string;
+  result: TestResult;
+  expectedStateVersion: number;
+}
+
+export type TestRequest = StartTestRequest | CompleteTestRequest;
+
+export interface SimulateRequest {
+  changes: ComponentChange[];
+}
+
+export interface StateResponse {
+  state: ProjectState;
+}
+
+export interface CommitResponse extends StateResponse {
+  commit: EngineeringCommit;
+}
+
+export interface SimulationResponse {
+  simulation: SimulationResult;
+}
+
+export interface TestResponse extends StateResponse {
+  run: TestRun;
+}
+
+export interface ApiError {
+  error: string;
+  code: string;
+}
