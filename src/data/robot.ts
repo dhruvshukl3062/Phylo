@@ -16,7 +16,7 @@ const components: Component[] = [
   { id: "front-right-motor", name: "Front-right motor", category: "Actuation", version: 1,
     description: "24 V brushless drive motor paired with the left drive assembly.",
     aliases: ["FR motor", "right front motor", "right drive motor"] },
-  { id: "motor-controller", name: "Motor controller", category: "Electronics", version: 1,
+  { id: "motor-controller", name: "Motor controller", category: "Electronics", version: 1, firmwareVersion: "1.2", serial: "MC-0417",
     description: "Dual-channel CAN drive controller with current limiting and velocity loops.",
     aliases: ["drive controller", "motor driver"] },
   { id: "drivetrain", name: "Drivetrain", category: "Subsystem", version: 1,

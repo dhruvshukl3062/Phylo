@@ -51,6 +51,7 @@ export function startTest(
     engineerId: request.engineerId,
     startedAt: context.timestamp,
     startedRevision: state.revision,
+    ...(request.source ? { source: request.source } : {}),
     componentVersions: captureComponentVersions(state, componentIds),
     status: "running",
   };

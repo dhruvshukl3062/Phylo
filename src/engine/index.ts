@@ -7,6 +7,7 @@
 export { getAffectedNodes, explainDependency } from "./graph";
 export { applyCommit } from "./commits";
 export { simulateCommit } from "./simulation";
+export { recordTelemetry, dismissDraft, type TelemetryResult } from "./telemetry";
 export { startTest, completeTest, getReportedTestResult, type CompletedTestRun } from "./verification";
 export {
   StateVersionConflictError,

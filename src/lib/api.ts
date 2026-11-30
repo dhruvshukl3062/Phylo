@@ -1,4 +1,5 @@
 // SERVER ONLY. Shared plumbing for src/app/api route handlers.
+import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { COMMIT_SOURCES, type ApiError, type ProjectState, type StateResponse } from "../types";
 import { getStore, StoreConfigError } from "./store";
@@ -20,6 +21,7 @@ export const commitSchema = z.object({
   // "dashboard" is the pre-capture name for "manual"; older clients and stored commits still use it.
   source: z.enum([...COMMIT_SOURCES, "dashboard"]).optional().transform((s) => (s === "dashboard" ? "manual" : s)),
   transcript: z.string().max(2000).optional(),
+  draftId: z.string().min(1).optional(),
   changes: z.array(componentChange).min(1),
   expectedStateVersion,
 });
@@ -42,6 +44,19 @@ export const testSchema = z.discriminatedUnion("action", [
     result: z.enum(["passed", "failed"]),
     expectedStateVersion,
   }),
+]);
+
+export const dismissDraftSchema = z.object({ action: z.literal("dismiss"), draftId: z.string().min(1), engineerId, expectedStateVersion });
+
+const short = z.string().trim().min(1).max(120);
+export const telemetrySchema = z
+  .object({ deviceId: short, firmwareVersion: short.optional(), serial: short.optional() })
+  .refine((t) => t.firmwareVersion !== undefined || t.serial !== undefined, { message: "Report a firmwareVersion or a serial." });
+
+export const ingestTestRunSchema = z.discriminatedUnion("action", [
+  // `test` is a test id or its display name, so a rig does not need to know Phylo's ids.
+  z.object({ action: z.literal("start"), test: short, engineerId }),
+  z.object({ action: z.literal("report"), runId: z.string().min(1), result: z.enum(["passed", "failed"]), engineerId: engineerId.optional() }),
 ]);
 
 // ---------- Responses ----------
@@ -173,6 +188,49 @@ export async function mutate<T extends StateResponse>(
       return conflict(latest?.stateVersion ?? -1, expected);
     }
     return json(result, successStatus);
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+// ---------- Ingestion (test rigs and device telemetry) ----------
+// Machines authenticate with one shared service token, PHYLO_INGEST_TOKEN. It is not an engineer
+// credential: a rig names the engineer who owns the run, and telemetry has no engineer at all.
+
+export function authorizeIngest(req: Request): Response | null {
+  const expected = process.env.PHYLO_INGEST_TOKEN;
+  if (!expected) return errorResponse(404, "NOT_FOUND", "Ingestion is disabled. Set PHYLO_INGEST_TOKEN to enable it.");
+  const token = req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+  if (!token) return errorResponse(401, "UNAUTHENTICATED", "Send `Authorization: Bearer <ingest token>`.");
+  const a = Buffer.from(token);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return errorResponse(401, "INVALID_CREDENTIALS", "Wrong ingest token.");
+  return null;
+}
+
+const INGEST_ATTEMPTS = 5;
+
+/**
+ * Like mutate(), for callers that cannot track stateVersion. The engine computes against the
+ * state just read; if another writer wins the conditional write, read again and recompute.
+ * `compute` returns the input state object itself to signal "nothing to write".
+ */
+export async function ingest<T extends StateResponse>(compute: (state: ProjectState) => T | Response, successStatus = 200): Promise<Response> {
+  try {
+    for (let attempt = 0; attempt < INGEST_ATTEMPTS; attempt++) {
+      const state = await loadState();
+      if (state instanceof Response) return state;
+      let result: T | Response;
+      try {
+        result = compute(state);
+      } catch (e) {
+        return engineFailure(e);
+      }
+      if (result instanceof Response) return result;
+      if (result.state === state) return json(result);
+      if (await getStore().writeIfVersion(state.stateVersion, result.state)) return json(result, successStatus);
+    }
+    return errorResponse(409, "STATE_VERSION_CONFLICT", "Project state kept changing; retry the report.");
   } catch (e) {
     return failure(e);
   }

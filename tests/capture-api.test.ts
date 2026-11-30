@@ -1,7 +1,11 @@
 // Route tests against the in-memory store with the real engine.
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ProjectState } from "../src/types";
-import { resetMemoryStore } from "../src/lib/store";
+import { startTest } from "../src/engine";
+import { ingest } from "../src/lib/api";
+import { getStore, resetMemoryStore } from "../src/lib/store";
+import * as ingestRuns from "../src/app/api/ingest/test-runs/route";
+import * as ingestTelemetry from "../src/app/api/ingest/telemetry/route";
 import * as stateRoute from "../src/app/api/state/route";
 import * as commits from "../src/app/api/commits/route";
 import * as draftRoute from "../src/app/api/commits/draft/route";
@@ -85,5 +89,93 @@ describe("POST /api/commits/draft", () => {
     const state = await getState();
     expect(state.commits[0]).toMatchObject({ transcript: text, source: "voice", revision: 1 });
     expect(state.tests.filter((t) => t.status === "stale").map((t) => t.id).sort()).toEqual(["drivetrain-calibration", "navigation-localization"]);
+  });
+});
+
+describe("ingestion API", () => {
+  const auth = { authorization: "Bearer rig-token" };
+  const runs = (body: object, headers: Record<string, string> = auth) => post(ingestRuns.POST, body, headers);
+  const telemetry = (body: object, headers: Record<string, string> = auth) => post(ingestTelemetry.POST, body, headers);
+
+  beforeEach(() => {
+    process.env.PHYLO_INGEST_TOKEN = "rig-token";
+    // Ingestion has its own credential and must not depend on the demo engineer switcher.
+    process.env.PHYLO_DEMO_ENGINEER_SWITCHING = "false";
+  });
+
+  it("is disabled without a token and rejects a wrong one", async () => {
+    const start = { action: "start", test: "Drivetrain calibration", engineerId: "engineer-priya" };
+    expect((await runs(start, {})).status).toBe(401);
+    expect((await runs(start, { authorization: "Bearer nope" })).status).toBe(401);
+    expect((await telemetry({ deviceId: "motor-controller", firmwareVersion: "1.3" }, { authorization: "Bearer tok-a" })).status).toBe(401);
+    delete process.env.PHYLO_INGEST_TOKEN;
+    expect((await runs(start)).status).toBe(404);
+    expect((await telemetry({ deviceId: "motor-controller", firmwareVersion: "1.3" })).status).toBe(404);
+    expect((await getState()).stateVersion).toBe(0);
+  });
+
+  it("lets a rig run the demo: start on r0, hardware changes, PASS is saved but flagged", async () => {
+    const started = await runs({ action: "start", test: "Drivetrain calibration", engineerId: "engineer-priya" });
+    expect(started.status).toBe(201);
+    const { run } = await started.json();
+    expect(run).toMatchObject({ testId: "drivetrain-calibration", engineerId: "engineer-priya", status: "running", startedRevision: 0, source: "rig" });
+
+    process.env.PHYLO_DEMO_ENGINEER_SWITCHING = "true";
+    const swap = await post(commits.POST, {
+      engineerId: "engineer-alex", message: "Replaced front-left motor", source: "voice",
+      changes: [{ componentId: "front-left-motor", action: "replaced" }], expectedStateVersion: 1,
+    });
+    expect(swap.status).toBe(201);
+
+    // The rig never sends a stateVersion or an engineer for the report.
+    const reported = await runs({ action: "report", runId: run.id, result: "passed" });
+    expect(reported.status).toBe(200);
+    expect((await reported.json()).run).toMatchObject({
+      status: "conflict", result: "passed", startedRevision: 0, completedRevision: 1, conflictingComponentIds: ["front-left-motor"],
+    });
+    const state = await getState();
+    expect(state.tests.find((t) => t.id === "drivetrain-calibration")?.status).toBe("stale");
+    expect(state.tests.filter((t) => t.status === "valid")).toHaveLength(8);
+  });
+
+  it("maps bad input to clear errors", async () => {
+    expect((await runs({ action: "start", test: "Warp core check", engineerId: "engineer-priya" })).status).toBe(422);
+    expect((await runs({ action: "start", test: "imu-calibration", engineerId: "engineer-nobody" })).status).toBe(422);
+    expect((await runs({ action: "report", runId: "run_missing", result: "passed" })).status).toBe(422);
+    expect((await runs({ action: "report", runId: "x", result: "maybe" })).status).toBe(400);
+    expect((await telemetry({ deviceId: "motor-controller" })).status).toBe(400);
+    expect((await telemetry({ deviceId: "toaster", firmwareVersion: "1" })).status).toBe(422);
+    expect((await getState()).stateVersion).toBe(0);
+  });
+
+  it("turns differing telemetry into one pending draft and stays quiet otherwise", async () => {
+    const same = await telemetry({ deviceId: "motor-controller", firmwareVersion: "1.2" });
+    expect((await same.json()).outcome).toBe("unchanged");
+    expect((await getState()).stateVersion).toBe(0);
+
+    const changed = await telemetry({ deviceId: "motor-controller", firmwareVersion: "1.3" });
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toMatchObject({ outcome: "change-detected", draft: { componentId: "motor-controller", source: "firmware" } });
+    expect((await (await telemetry({ deviceId: "motor-controller", firmwareVersion: "1.3" })).json()).outcome).toBe("already-pending");
+
+    const state = await getState();
+    expect(state.pendingDrafts).toHaveLength(1);
+    expect(state).toMatchObject({ stateVersion: 1, revision: 0, commits: [] });
+    expect(state.tests.every((t) => t.status === "valid")).toBe(true);
+  });
+
+  it("retries when another writer wins the race", async () => {
+    let attempts = 0;
+    const res = await ingest((state) => {
+      attempts += 1;
+      // Simulate a dashboard commit landing between this read and the conditional write.
+      if (attempts === 1) void getStore().writeIfVersion(state.stateVersion, { ...state, stateVersion: state.stateVersion + 1 });
+      return startTest(state, { action: "start", testId: "imu-calibration", engineerId: "engineer-sam", expectedStateVersion: state.stateVersion }, { id: `run-${attempts}`, timestamp: "2026-11-28T14:00:00.000Z" });
+    }, 201);
+    expect(res.status).toBe(201);
+    expect(attempts).toBe(2);
+    const state = await getState();
+    expect(state.stateVersion).toBe(2);
+    expect(state.testRuns.map((r) => r.id)).toEqual(["run-2"]);
   });
 });

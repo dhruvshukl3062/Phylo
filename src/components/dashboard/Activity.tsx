@@ -262,6 +262,7 @@ function RunEntry({
       </span>
       <p className="min-w-0 flex-1 truncate text-[12px] text-muted">
         <span className="text-fg">{who?.name ?? run.engineerId}</span> {verb} <span className="text-fg">{nodeName(index, run.testId)}</span>
+        {run.source === "rig" && <span className="ml-1.5 text-faint" title="Reported by a test rig through the ingestion API">· via rig</span>}
         {phase === "finished" && run.status === "conflict" && (
           <span className="ml-1.5 font-medium text-bad">· {supersededLabel(run, revision, reportedResults)?.toLowerCase() ?? "conflict"} · retest</span>
         )}

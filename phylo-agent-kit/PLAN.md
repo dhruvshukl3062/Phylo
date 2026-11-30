@@ -127,7 +127,7 @@ in the tasks below.
   *Accept:* a test covers start(r0) → commit motor swap → report PASS → result saved,
   revisions stamped, test stale, label text correct.
 
-- [ ] **T6 · Ingestion API + rig simulator**
+- [x] **T6 · Ingestion API + rig simulator**
   Add `POST /api/ingest/test-runs` (start/report) and `POST /api/ingest/telemetry`
   (`{ deviceId, firmwareVersion?, serial? }`), both behind `PHYLO_INGEST_TOKEN`
   (disabled when unset) and both retrying on a state-version race. Runs started this

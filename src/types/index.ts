@@ -2,6 +2,7 @@ export type ComponentVersions = Partial<Record<string, number>>;
 export type VerificationStatus = "valid" | "stale" | "failed" | "pending";
 export type TestRunStatus = "running" | "passed" | "failed" | "conflict";
 export type TestResult = "passed" | "failed";
+export type TestRunSource = "rig" | "manual";
 export type DependencyPath = string[];
 
 export interface Engineer {
@@ -18,6 +19,9 @@ export interface Component {
   description: string;
   /** Other names engineers use for this part ("FL motor"). Used to match spoken or typed changes. */
   aliases?: string[];
+  /** Last firmware version and serial number recorded for this part, when a device reports them. */
+  firmwareVersion?: string;
+  serial?: string;
 }
 
 export interface Dependency {
@@ -81,6 +85,8 @@ export interface TestRun {
   /** Project revision when the run started and when its result was reported. */
   startedRevision?: number;
   completedRevision?: number;
+  /** "rig" when a test rig started the run through the ingestion API. */
+  source?: TestRunSource;
 }
 
 export interface ProjectState {
@@ -92,6 +98,8 @@ export interface ProjectState {
   testRuns: TestRun[];
   commits: EngineeringCommit[];
   engineers: Engineer[];
+  /** Changes reported by device telemetry that an engineer has not confirmed or dismissed yet. */
+  pendingDrafts?: CommitDraft[];
 }
 
 export interface AffectedNodes {
@@ -110,6 +118,8 @@ export interface CommitRequest {
   reason?: string;
   source?: CommitSource;
   transcript?: string;
+  /** Confirms a pending telemetry draft: records what it detected and removes it, in the same write. */
+  draftId?: string;
   changes: ComponentChange[];
   expectedStateVersion: number;
 }
@@ -118,13 +128,24 @@ export type ChangeType = "replaced" | "adjusted" | "firmware" | "removed" | "add
 export const CHANGE_TYPES = ["replaced", "adjusted", "firmware", "removed", "added"] as const satisfies readonly ChangeType[];
 
 /** Who filled the draft in. The engine never reads this; it is shown to the engineer. */
-export type DraftParser = "llm" | "matcher";
+export type DraftParser = "llm" | "matcher" | "telemetry";
+
+/** What a device reported that differs from the project's record. */
+export interface DetectedChange {
+  deviceId: string;
+  firmware?: { from: string; to: string };
+  serial?: { from: string; to: string };
+}
 
 /**
  * A proposed commit awaiting an engineer's confirmation. A draft never changes
  * project state: only POST /api/commits does, after the engineer confirms.
  */
 export interface CommitDraft {
+  /** Set only on drafts persisted in ProjectState.pendingDrafts. */
+  id?: string;
+  createdAt?: string;
+  detected?: DetectedChange;
   /** Null when the description did not identify one component. The engineer picks it. */
   componentId: string | null;
   changeType: ChangeType;
@@ -152,10 +173,36 @@ export interface DraftResponse {
   draft: CommitDraft;
 }
 
+export interface DismissDraftRequest {
+  action: "dismiss";
+  draftId: string;
+  engineerId: string;
+  expectedStateVersion: number;
+}
+
+export interface DismissDraftResponse extends StateResponse {
+  draft: CommitDraft;
+}
+
+/** A device reporting what it is. `deviceId` is a component id or one of its aliases. */
+export interface TelemetryReport {
+  deviceId: string;
+  firmwareVersion?: string;
+  serial?: string;
+}
+
+export type TelemetryOutcome = "baseline" | "unchanged" | "change-detected" | "already-pending" | "resolved";
+
+export interface TelemetryResponse extends StateResponse {
+  outcome: TelemetryOutcome;
+  draft: CommitDraft | null;
+}
+
 export interface StartTestRequest {
   action: "start";
   testId: string;
   engineerId: string;
+  source?: TestRunSource;
   expectedStateVersion: number;
 }
 
