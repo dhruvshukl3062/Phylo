@@ -4,9 +4,11 @@ import { AlertTriangle, ChevronDown, ChevronUp, Maximize2, Minimize2, RefreshCw,
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { UseProjectStateResult } from "../../hooks/useProjectState";
-import type { ApiError, ComponentChange, EngineeringCommit, SimulationResult, TestResult } from "../../types";
+import type { ApiError, CommitDraft, ComponentChange, EngineeringCommit, SimulationResult, TestResult } from "../../types";
 import { ProjectMenu } from "../projects/ProjectMenu";
 import { ActivityFeed, PropagationBanner, SourceBadge } from "./Activity";
+import { requestDraft } from "./capture";
+import { CaptureBar } from "./CaptureBar";
 import { useDashboardState } from "./dataSource";
 import { useArrivals, useNow, useStoredState } from "./hooks";
 import { computeMetrics, indexState, sortCommitsDesc, timeAgo, verificationConflicts } from "./lib";
@@ -60,6 +62,8 @@ export function DashboardWorkspace({
   const [actionError, setActionError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reportedResults] = useState(() => new Map<string, TestResult>());
+  const [draft, setDraft] = useState<CommitDraft | null>(null);
+  const [drafting, setDrafting] = useState(false);
 
   useEffect(() => {
     if (state || loading) return;
@@ -148,6 +152,22 @@ export function DashboardWorkspace({
       } else setSection("verification");
     },
     [section],
+  );
+
+  // Capture only ever produces a draft. Nothing is written until the engineer confirms it.
+  const draftChange = useCallback(
+    async (text: string, source: "voice" | "typed") => {
+      if (!state || !actingId) return;
+      setDrafting(true);
+      setActionError(null);
+      try {
+        const selectedComponentId = selectedNodeId && state.components.some((c) => c.id === selectedNodeId) ? selectedNodeId : undefined;
+        setDraft(await requestDraft({ text, selectedComponentId, engineerId: actingId, source }, state.components, { local: !!localProjectId }));
+      } finally {
+        setDrafting(false);
+      }
+    },
+    [state, actingId, selectedNodeId, localProjectId],
   );
 
   const selectNode = useCallback((id: string) => setSelectedNodeId((c) => (c === id ? undefined : id)), []);
@@ -373,6 +393,27 @@ export function DashboardWorkspace({
               {section === "commits" && <PageFrame>{activity("page")}</PageFrame>}
               {section === "verification" && <PageFrame wide>{verification}</PageFrame>}
             </main>
+
+            <CaptureBar
+              selected={selectedNodeId ? index.components.get(selectedNodeId) : undefined}
+              acting={index.engineers.get(actingId)}
+              drafting={drafting}
+              disabled={!actingId}
+              onClearSelected={() => setSelectedNodeId(undefined)}
+              onSubmit={(text, source) => void draftChange(text, source)}
+            >
+              {draft && (
+                <div role="status" className="phylo-enter flex items-center gap-2 rounded-[8px] border border-line bg-raised px-3 py-2 text-[12.5px] shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+                  <span className="min-w-0 flex-1 truncate">
+                    Draft · <span className="text-fg">{draft.message}</span>
+                    {!draft.componentId && <span className="text-warn"> · component not identified</span>}
+                  </span>
+                  <Button variant="ghost" onClick={() => setDraft(null)}>
+                    Dismiss
+                  </Button>
+                </div>
+              )}
+            </CaptureBar>
           </>
         )}
       </div>

@@ -97,7 +97,7 @@ in the tasks below.
   override; the no-key fallback; the failed-call fallback; and that the route does not
   change `stateVersion`.
 
-- [ ] **T3 · Capture bar (push-to-talk + typed)**
+- [x] **T3 · Capture bar (push-to-talk + typed)**
   Add a persistent capture bar at the bottom of the workspace with a "Log change" text
   box (always available) and a mic button, plus a hold-to-talk hotkey (hold `` ` ``,
   ignored while typing in inputs and on key repeat). Use the browser Web Speech API
