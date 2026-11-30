@@ -3,7 +3,9 @@
 import { AlertTriangle, ChevronDown, ChevronUp, Maximize2, Minimize2, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import type { ApiError, ComponentChange, SimulationResult, TestResult } from "../../types";
+import type { UseProjectStateResult } from "../../hooks/useProjectState";
+import type { ApiError, ComponentChange, EngineeringCommit, SimulationResult, TestResult } from "../../types";
+import { ProjectMenu } from "../projects/ProjectMenu";
 import { ActivityFeed, PropagationBanner, VoiceBadge } from "./Activity";
 import { useDashboardState } from "./dataSource";
 import { useArrivals, useNow, useStoredState } from "./hooks";
@@ -16,6 +18,7 @@ import { SimulationPanel } from "./SimulationPanel";
 import { Avatar, Button, IconButton, Mono, PanelHeader } from "./ui";
 import { VerificationPanel } from "./VerificationPanel";
 import { DependencyGraph, RobotModel } from "./visualization";
+import type { VisualizationProps } from "./visualization";
 
 // The shared ProjectState contract has no project name yet.
 const ROBOT_NAME = process.env.NEXT_PUBLIC_PHYLO_ROBOT_NAME ?? "Competition Robot";
@@ -25,6 +28,19 @@ type Focus = "robot" | "graph" | null;
 
 export function Dashboard() {
   const data = useDashboardState();
+  return <DashboardWorkspace data={data} />;
+}
+
+export function DashboardWorkspace({
+  data, projectName = ROBOT_NAME, localProjectId, projectTools, renderModel, requestedNodeId,
+}: {
+  data: UseProjectStateResult;
+  projectName?: string;
+  localProjectId?: string;
+  projectTools?: ReactNode;
+  requestedNodeId?: string;
+  renderModel?: (props: VisualizationProps, displayCommit?: EngineeringCommit) => ReactNode;
+}) {
   const { state, loading, error } = data;
   const now = useNow();
   const { newCommitIds, propagation } = useArrivals(state);
@@ -34,7 +50,7 @@ export function Dashboard() {
   const [focus, setFocus] = useState<Focus>(null);
   const [dockOpen, setDockOpen] = useState(true);
   const [testFilter, setTestFilter] = useState<TestFilter>("all");
-  const [actingId, setActingId] = useStoredState<string>("phylo.engineer", "");
+  const [actingId, setActingId] = useStoredState<string>(localProjectId ? `phylo.engineer.${localProjectId}` : "phylo.engineer", "");
   const [selectedCommitId, setSelectedCommitId] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>();
   const [category, setCategory] = useState<string | null>(null);
@@ -54,6 +70,10 @@ export function Dashboard() {
   useEffect(() => {
     if (state) setLoadError(null);
   }, [state]);
+
+  useEffect(() => {
+    if (requestedNodeId) setSelectedNodeId(requestedNodeId);
+  }, [requestedNodeId]);
 
   useEffect(() => {
     if (state && state.engineers.length && !state.engineers.some((e) => e.id === actingId)) setActingId(state.engineers[0].id);
@@ -136,6 +156,10 @@ export function Dashboard() {
   const connectionLost = !!error && (CONNECTION_CODES.includes(error.code) || /^HTTP_5/.test(error.code));
   const connection: Connection = loadError || (connectionLost && !busy) ? "error" : state ? "synced" : "connecting";
   const showWorkspace = section === "workspace" || section === "simulation";
+  const visualProps = state ? {
+    state, selectedNodeId, onNodeSelect: selectNode,
+    highlightedNodeIds: !localProjectId || highlight.tone === "sim" ? highlight.ids : undefined,
+  } : undefined;
 
   const verification = state && index && (
     <VerificationPanel
@@ -189,7 +213,7 @@ export function Dashboard() {
         section={section}
         onSection={setSection}
         collapsed={nav === "collapsed"}
-        robotName={ROBOT_NAME}
+        robotName={projectName}
         state={state}
         liveCommit={!!propagation}
         simActive={simActive}
@@ -198,7 +222,7 @@ export function Dashboard() {
         <TopBar
           state={state}
           connection={connection}
-          robotName={ROBOT_NAME}
+          robotName={projectName}
           section={section}
           onSection={setSection}
           navCollapsed={nav === "collapsed"}
@@ -208,12 +232,21 @@ export function Dashboard() {
           onActingEngineer={setActingId}
           simActive={simActive}
           onExitSimulation={exitSimulation}
+          local={!!localProjectId}
+          projectMenu={<ProjectMenu currentId={localProjectId} />}
         />
+        {localProjectId && state && (
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-panel px-3 py-2 sm:hidden">
+            <span className="truncate font-medium">{projectName}</span>
+            <span className="shrink-0 text-[11px] text-muted">Saved in this browser</span>
+          </div>
+        )}
 
         {!state || !index || !metrics ? (
           <LoadingOrError
             loading={loading || (!error && !loadError)}
             error={error?.error ?? loadError}
+            local={!!localProjectId}
             onRetry={() => data.refresh().catch((e: unknown) => setLoadError(describe(e)))}
           />
         ) : (
@@ -235,15 +268,16 @@ export function Dashboard() {
               <div className={showWorkspace ? "flex min-h-0 flex-1 flex-col gap-px bg-line lg:flex-row" : "hidden"}>
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-px">
                   <div className={`grid min-h-0 min-w-0 flex-1 gap-px ${focus ? "lg:grid-cols-1" : "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"}`}>
-                    <section aria-label="Digital twin" className={`${focus === "graph" ? "hidden" : "flex"} h-[600px] min-h-0 min-w-0 flex-col bg-panel lg:h-auto`}>
+                    <section aria-label="Digital twin" className={`${focus === "graph" ? "hidden" : "flex"} ${localProjectId ? "h-auto" : "h-[600px]"} min-h-0 min-w-0 flex-col bg-panel lg:h-auto`}>
                       <PanelHeader
                         title="Digital twin"
                         meta={`${state.components.length} components`}
-                        right={<FocusToggle panel="robot" focus={focus} onFocus={setFocus} label="digital twin" />}
+                        right={<>{projectTools}<FocusToggle panel="robot" focus={focus} onFocus={setFocus} label="digital twin" /></>}
                       />
                       <div className="relative min-h-0 flex-1">
-                        <div className="absolute inset-0 overflow-y-auto [&_[data-mode='3d']]:!min-h-[220px]">
-                          <RobotModel state={state} highlightedNodeIds={highlight.ids} selectedNodeId={selectedNodeId} onNodeSelect={selectNode} />
+                        <div className={localProjectId ? "overflow-y-auto lg:absolute lg:inset-0" : "absolute inset-0 overflow-y-auto [&_[data-mode='3d']]:!min-h-[220px]"}>
+                          {renderModel ? renderModel({ state, selectedNodeId, onNodeSelect: selectNode, highlightedNodeIds: simActive ? highlight.ids : undefined }, explicitCommit) :
+                            <RobotModel state={state} highlightedNodeIds={highlight.ids} selectedNodeId={selectedNodeId} onNodeSelect={selectNode} />}
                         </div>
                       </div>
                     </section>
@@ -274,7 +308,8 @@ export function Dashboard() {
                       />
                       <div className="relative min-h-0 flex-1 overflow-hidden">
                         <div className="absolute inset-0 [&>*]:!min-h-0">
-                          <DependencyGraph state={state} highlightedNodeIds={highlight.ids} selectedNodeId={selectedNodeId} onNodeSelect={selectNode} />
+                          {visualProps && <DependencyGraph {...visualProps} displayCommit={localProjectId ? explicitCommit : undefined}
+                            systemNodeIds={localProjectId && highlight.tone === "system" ? highlight.ids : undefined} />}
                         </div>
                         {propagation && (
                           <div className="pointer-events-none absolute top-12 right-3 z-20 w-[min(400px,calc(100%-1.5rem))]">
@@ -435,7 +470,7 @@ function DockBar({
   );
 }
 
-function LoadingOrError({ loading, error, onRetry }: { loading: boolean; error: string | null; onRetry: () => void }) {
+function LoadingOrError({ loading, error, local, onRetry }: { loading: boolean; error: string | null; local: boolean; onRetry: () => void }) {
   if (error) {
     return (
       <div className="grid flex-1 place-items-center p-6">
@@ -443,9 +478,9 @@ function LoadingOrError({ loading, error, onRetry }: { loading: boolean; error: 
           <AlertTriangle size={22} className="mx-auto text-bad" />
           <p className="mt-2 text-[13px] font-medium">Can&apos;t load project state</p>
           <p className="mt-1 text-[12px] text-muted">{error}</p>
-          <p className="mt-2 text-[11.5px] text-faint">
+          {!local && <p className="mt-2 text-[11.5px] text-faint">
             Check that <Mono>.env.local</Mono> has the Supabase values and the server was restarted after adding it.
-          </p>
+          </p>}
           <div className="mt-3 flex justify-center">
             <Button onClick={onRetry}>
               <RefreshCw size={11} /> Retry

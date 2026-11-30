@@ -8,6 +8,7 @@ import { Box, Check, ChevronRight, CircleDashed, Crosshair, FlaskConical, Layers
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import "@xyflow/react/dist/style.css";
+import type { EngineeringCommit } from "../../types";
 
 import {
   NODE_HEIGHT, NODE_WIDTH, edgeId, focusTopologyKey, getPropagation, getTestDisplay, graphBounds, isSubsystem,
@@ -39,6 +40,7 @@ type CardData = {
   selection: boolean;
   impact?: "modified" | "affected";
   hypothetical: boolean;
+  systemMatch: boolean;
   pulseKey?: string;
   select: (id: string) => void;
 };
@@ -62,6 +64,7 @@ function EngineeringNode({ data, id }: NodeProps<GraphNode>) {
         data-kind={data.kind}
         data-impact={data.impact}
         data-hypothetical={data.hypothetical}
+        data-system-match={data.systemMatch || undefined}
         data-status={data.status}
         data-conflict={data.runConflict || undefined}
         aria-pressed={data.selection}
@@ -158,7 +161,7 @@ function GraphControls({ container, bounds, ready }: {
   );
 }
 
-export function DependencyGraph(props: VisualizationProps) {
+export function DependencyGraph(props: VisualizationProps & { displayCommit?: EngineeringCommit; systemNodeIds?: string[] }) {
   const { state, highlightedNodeIds } = props;
   const container = useRef<HTMLDivElement>(null);
   const { selectedId, select } = useNodeSelection(props);
@@ -167,11 +170,12 @@ export function DependencyGraph(props: VisualizationProps) {
   const handleInit = useCallback(() => setReady(true), []);
   const key = topologyKey(state);
   const overview = useMemo(() => layoutTopology(key), [key]);
-  const commit = useMemo(() => latestCommit(state), [state]);
+  const commit = useMemo(() => props.displayCommit ?? latestCommit(state), [props.displayCommit, state]);
   const propagation = useMemo(() => getPropagation(overview.edges, commit), [commit, overview.edges]);
   const timeline = usePropagationTimeline(state, commit, propagation.lastStage);
   const simulated = new Set(highlightedNodeIds);
-  const impactIds = new Set([...(simulated.size ? simulated : propagation.nodeStages.keys())]
+  const system = new Set(props.systemNodeIds);
+  const impactIds = new Set([...(simulated.size ? simulated : system.size ? system : propagation.nodeStages.keys())]
     .filter((id) => overview.positions.has(id)));
   const selectedIds = selectedId && overview.positions.has(selectedId) ? neighborsOf(overview.edges, selectedId) : undefined;
   const canFocus = { all: true, impact: impactIds.size > 0, selection: !!selectedIds };
@@ -190,7 +194,7 @@ export function DependencyGraph(props: VisualizationProps) {
       id, type: "engineering", position: positions.get(id) ?? { x: 0, y: 0 },
       width: NODE_WIDTH, height: NODE_HEIGHT, draggable: false, selectable: false, focusable: false,
       data: {
-        ...data, select, selection: selectedId === id, hypothetical: simulated.has(id),
+        ...data, select, selection: selectedId === id, hypothetical: simulated.has(id), systemMatch: system.has(id),
         impact: propagation.modified.has(id) ? "modified" : arrived ? "affected" : undefined,
         pulseKey: arrived ? timeline.animateId : undefined,
       },
