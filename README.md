@@ -4,9 +4,10 @@
 this?" Phylo records which component changed, who changed it and why, and marks every
 verification test that depended on it as stale.
 
-[![Watch the 27-second Phylo demo: the rig says PASS, Phylo says retest](brag-output-2026-11-29-234242/brag.jpg)](brag-output-2026-11-29-234242/brag.mp4)
+https://github.com/user-attachments/assets/88c359f3-646f-4300-a054-b5c3839b2221
 
-*27 seconds, with sound. Click the image to play it.*
+*27 seconds, with sound. If the player does not load, the same file is in the repository:
+[brag.mp4](brag-output-2026-11-29-234242/brag.mp4).*
 
 The video is recorded from the running app. A test rig starts a drivetrain calibration, an
 engineer replaces the front-left motor and says so, and two passing tests go stale. The rig
