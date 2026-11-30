@@ -132,6 +132,8 @@ export function TopBar({
   onActingEngineer,
   simActive,
   onExitSimulation,
+  local,
+  projectMenu,
 }: {
   state: ProjectState | null;
   connection: Connection;
@@ -145,12 +147,14 @@ export function TopBar({
   onActingEngineer: (id: string) => void;
   simActive: boolean;
   onExitSimulation: () => void;
+  local: boolean;
+  projectMenu: ReactNode;
 }) {
   const acting = engineers.find((e) => e.id === actingEngineerId);
   const conn = {
-    connecting: { label: "Connecting", color: "var(--color-idle)" },
-    synced: { label: "Synced", color: "var(--color-ok)" },
-    error: { label: "Engine unreachable", color: "var(--color-bad)" },
+    connecting: { label: local ? "Opening project" : "Connecting", color: "var(--color-idle)" },
+    synced: { label: local ? "Saved in this browser" : "Synced", color: "var(--color-ok)" },
+    error: { label: local ? "Project unavailable" : "Engine unreachable", color: "var(--color-bad)" },
   }[connection];
   const sectionLabel = NAV.find((n) => n.id === section)?.label;
 
@@ -164,8 +168,9 @@ export function TopBar({
       <span className="lg:hidden">
         <PhyloMark />
       </span>
+      {projectMenu}
 
-      <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+      <nav aria-label="Breadcrumb" className={`${local ? "hidden sm:flex" : "flex"} min-w-0 items-center gap-1.5 text-[13px]`}>
         <span className="hidden truncate text-muted sm:inline">{robotName}</span>
         <span className="hidden text-faint sm:inline" aria-hidden>
           /
@@ -225,7 +230,7 @@ export function TopBar({
             onChange={(e) => onActingEngineer(e.target.value)}
             disabled={engineers.length === 0}
             aria-label="Acting engineer"
-            className="h-7 max-w-[150px] rounded-[5px] border border-line bg-panel px-1.5 text-[12px] text-fg hover:bg-raised"
+            className="h-7 max-w-[64px] rounded-[5px] border border-line bg-panel px-1.5 text-[12px] text-fg hover:bg-raised sm:max-w-[150px]"
           >
             {engineers.length === 0 && <option value="">No engineers</option>}
             {engineers.map((e) => (
