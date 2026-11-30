@@ -9,6 +9,7 @@ import { ProjectMenu } from "../projects/ProjectMenu";
 import { ActivityFeed, PropagationBanner, SourceBadge } from "./Activity";
 import { requestDraft } from "./capture";
 import { CaptureBar } from "./CaptureBar";
+import { ConfirmCard, type ConfirmedDraft } from "./ConfirmCard";
 import { useDashboardState } from "./dataSource";
 import { useArrivals, useNow, useStoredState } from "./hooks";
 import { computeMetrics, indexState, sortCommitsDesc, timeAgo, verificationConflicts } from "./lib";
@@ -64,6 +65,8 @@ export function DashboardWorkspace({
   const [reportedResults] = useState(() => new Map<string, TestResult>());
   const [draft, setDraft] = useState<CommitDraft | null>(null);
   const [drafting, setDrafting] = useState(false);
+  const [draftPreview, setDraftPreview] = useState<string[] | null>(null);
+  const [captureReset, setCaptureReset] = useState(0);
 
   useEffect(() => {
     if (state || loading) return;
@@ -108,6 +111,7 @@ export function DashboardWorkspace({
 
   // Highlight priority: hypothetical preview, then a chosen commit, then live propagation, then a system filter.
   const highlight = useMemo((): { ids: string[]; label: string; tone: "sim" | "commit" | "live" | "system" | null } => {
+    if (draft && draftPreview) return { ids: draftPreview, label: "Draft impact", tone: "sim" };
     if (simSelection.componentIds.length)
       return {
         ids: [...new Set([...simSelection.componentIds, ...(simResult?.affectedComponentIds ?? []), ...(simResult?.affectedTestIds ?? [])])],
@@ -118,7 +122,7 @@ export function DashboardWorkspace({
     if (propagation) return { ids: [...propagation.affectedComponentIds, ...propagation.affectedTestIds], label: "Change propagating", tone: "live" };
     if (category && state) return { ids: state.components.filter((c) => c.category === category).map((c) => c.id), label: category, tone: "system" };
     return { ids: [], label: "", tone: null };
-  }, [simSelection, simResult, explicitCommit, propagation, category, state]);
+  }, [draft, draftPreview, simSelection, simResult, explicitCommit, propagation, category, state]);
 
   const act = useCallback(
     async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
@@ -168,6 +172,32 @@ export function DashboardWorkspace({
       }
     },
     [state, actingId, selectedNodeId, localProjectId],
+  );
+
+  const cancelDraft = useCallback(() => {
+    setDraft(null);
+    setDraftPreview(null);
+  }, []);
+
+  const confirmDraft = useCallback(
+    async (confirmed: ConfirmedDraft) => {
+      if (!draft) return;
+      const committed = await act(() =>
+        data.commitChanges({
+          engineerId: actingId,
+          message: confirmed.message,
+          ...(confirmed.reason ? { reason: confirmed.reason } : {}),
+          source: draft.source,
+          transcript: draft.transcript,
+          changes: [{ componentId: confirmed.componentId, action: confirmed.changeType, ...(confirmed.reason ? { description: confirmed.reason } : {}) }],
+        }),
+      );
+      // A rejected commit keeps the card open so nothing the engineer entered is lost.
+      if (!committed) return;
+      cancelDraft();
+      setCaptureReset((n) => n + 1);
+    },
+    [act, actingId, cancelDraft, data, draft],
   );
 
   const selectNode = useCallback((id: string) => setSelectedNodeId((c) => (c === id ? undefined : id)), []);
@@ -296,7 +326,7 @@ export function DashboardWorkspace({
                       />
                       <div className="relative min-h-0 flex-1">
                         <div className={localProjectId ? "overflow-y-auto lg:absolute lg:inset-0" : "absolute inset-0 overflow-y-auto [&_[data-mode='3d']]:!min-h-[220px]"}>
-                          {renderModel ? renderModel({ state, selectedNodeId, onNodeSelect: selectNode, highlightedNodeIds: simActive ? highlight.ids : undefined }, explicitCommit) :
+                          {renderModel ? renderModel({ state, selectedNodeId, onNodeSelect: selectNode, highlightedNodeIds: highlight.tone === "sim" ? highlight.ids : undefined }, explicitCommit) :
                             <RobotModel state={state} highlightedNodeIds={highlight.ids} selectedNodeId={selectedNodeId} onNodeSelect={selectNode} />}
                         </div>
                       </div>
@@ -399,19 +429,23 @@ export function DashboardWorkspace({
               acting={index.engineers.get(actingId)}
               drafting={drafting}
               disabled={!actingId}
+              resetSignal={captureReset}
               onClearSelected={() => setSelectedNodeId(undefined)}
               onSubmit={(text, source) => void draftChange(text, source)}
             >
               {draft && (
-                <div role="status" className="phylo-enter flex items-center gap-2 rounded-[8px] border border-line bg-raised px-3 py-2 text-[12.5px] shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
-                  <span className="min-w-0 flex-1 truncate">
-                    Draft · <span className="text-fg">{draft.message}</span>
-                    {!draft.componentId && <span className="text-warn"> · component not identified</span>}
-                  </span>
-                  <Button variant="ghost" onClick={() => setDraft(null)}>
-                    Dismiss
-                  </Button>
-                </div>
+                <ConfirmCard
+                  key={`${draft.transcript}:${draft.componentId}:${draft.parser}`}
+                  draft={draft}
+                  state={state}
+                  index={index}
+                  actingName={index.engineers.get(actingId)?.name.split(" ")[0]}
+                  busy={busy}
+                  simulate={data.simulateChanges}
+                  onPreview={setDraftPreview}
+                  onConfirm={(confirmed) => void confirmDraft(confirmed)}
+                  onCancel={cancelDraft}
+                />
               )}
             </CaptureBar>
           </>

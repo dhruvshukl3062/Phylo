@@ -109,7 +109,7 @@ in the tasks below.
   tests cover the capture state machine with a fake recognizer. (Mic in Chrome on
   localhost is a manual check, listed in the README.)
 
-- [ ] **T4 · Confirm card**
+- [x] **T4 · Confirm card**
   Show the draft as a card: component (changeable dropdown), version bump, change type,
   reason (editable), and a preview of the tests it will invalidate, reusing the What-if
   impact calculation with the violet highlight on twin + graph. Buttons: Confirm /

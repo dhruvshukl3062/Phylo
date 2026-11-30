@@ -20,6 +20,7 @@ export function CaptureBar({
   acting,
   drafting,
   disabled,
+  resetSignal,
   onClearSelected,
   onSubmit,
   recognizerFactory,
@@ -29,6 +30,8 @@ export function CaptureBar({
   acting?: Engineer;
   drafting: boolean;
   disabled?: boolean;
+  /** Changes when a draft was committed, so the described change is cleared from the box. */
+  resetSignal?: number;
   onClearSelected: () => void;
   onSubmit: (text: string, source: "voice" | "typed") => void;
   /** Tests inject a fake. Defaults to the browser's SpeechRecognition. */
@@ -49,6 +52,8 @@ export function CaptureBar({
     session.current = new VoiceSession(factory, dispatch, navigator.language || "en-US");
     return () => session.current?.cancel();
   }, [recognizerFactory]);
+
+  useEffect(() => setText(""), [resetSignal]);
 
   // A finished dictation becomes a draft request, exactly like pressing Enter on typed text.
   useEffect(() => {
