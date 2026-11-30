@@ -62,7 +62,7 @@ in the tasks below.
 
 ---
 
-- [ ] **T0 · Recon (no code changes)**
+- [x] **T0 · Recon (no code changes)**
   Map the stack (framework, state/store, persistence, 3D + graph libs, test/build
   commands) and the data model for components, versions/revisions, commits, tests and
   test runs. Find every VoiceOS touchpoint (routes, env vars, UI badges, copy).
