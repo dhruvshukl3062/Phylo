@@ -9,7 +9,7 @@ Requests and responses use JSON. The shared models and payloads are exported fro
 | `POST /api/simulate` | `SimulateRequest` · `{ changes: ComponentChange[] }` | `SimulationResponse` · `{ simulation: SimulationResult }` |
 | `POST /api/tests` | `TestRequest` · `StartTestRequest` or `CompleteTestRequest` | `TestResponse` · `{ state: ProjectState, run: TestRun }` |
 
-- `CommitRequest` requires `engineerId`, `message`, `changes`, and `expectedStateVersion`. `reason` is optional. `source` is optional and, when present, is `"voice"` or `"dashboard"`; the engine copies it onto the stored `EngineeringCommit.source`, which the dashboard uses for its voice badge. The MCP server always sends `"voice"`.
+- `CommitRequest` requires `engineerId`, `message`, `changes`, and `expectedStateVersion`. `reason` is optional. `source` is optional and, when present, is one of `"voice"`, `"typed"`, `"rig"`, `"firmware"` or `"manual"`; the engine copies it onto the stored `EngineeringCommit.source`, which the dashboard shows as a source badge. The legacy value `"dashboard"` is accepted and stored as `"manual"`. The MCP server sends `"voice"`.
 - `StartTestRequest` requires `action: "start"`, `testId`, `engineerId`, and `expectedStateVersion`.
 - `CompleteTestRequest` requires `action: "complete"`, `runId`, `engineerId`, `result: "passed" | "failed"`, and `expectedStateVersion`.
 - Simulation is read-only and requires no `expectedStateVersion`.

@@ -72,7 +72,7 @@ in the tasks below.
   *Accept:* the notes file exists, lists the VoiceOS touchpoints with file paths, and
   names the check commands. The checks pass.
 
-- [ ] **T1 · Decouple the product from VoiceOS**
+- [x] **T1 · Decouple the product from VoiceOS**
   Replace the commit `source` values with `voice | typed | rig | firmware | manual`
   (accept legacy `dashboard` and store it as `manual`). Swap the "VoiceOS" badge for a
   source badge. Remove VoiceOS from app code, env docs, API docs and AGENTS.md. Leave

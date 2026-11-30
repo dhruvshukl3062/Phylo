@@ -4,9 +4,9 @@ import { Beaker, FlaskConical, X } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { ProjectState } from "../../types";
-import { VoiceBadge } from "./Activity";
+import { SourceBadge } from "./Activity";
 import type { NodeIndex } from "./lib";
-import { commitSource, directDependents, directUpstream, invalidatingCommit, nodeName, sortCommitsDesc, timeAgo } from "./lib";
+import { directDependents, directUpstream, invalidatingCommit, nodeName, sortCommitsDesc, timeAgo } from "./lib";
 import { Button, IconButton, Mono, STATUS_META, StatusPill } from "./ui";
 
 /** Compact strip attached under the graph describing the selected node. */
@@ -64,7 +64,7 @@ export function NodeInspector({
                 </Fact>
                 <span className="hidden shrink-0 items-center gap-1.5 2xl:flex">
                   <span className="text-faint">by</span> {lastChange.author.name.split(" ")[0]} <span className="text-faint">{timeAgo(lastChange.timestamp, now)}</span>
-                  {commitSource(lastChange) === "voice" && <VoiceBadge />}
+                  <SourceBadge commit={lastChange} />
                 </span>
               </>
             )}

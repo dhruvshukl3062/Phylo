@@ -6,10 +6,10 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import type { UseProjectStateResult } from "../../hooks/useProjectState";
 import type { ApiError, ComponentChange, EngineeringCommit, SimulationResult, TestResult } from "../../types";
 import { ProjectMenu } from "../projects/ProjectMenu";
-import { ActivityFeed, PropagationBanner, VoiceBadge } from "./Activity";
+import { ActivityFeed, PropagationBanner, SourceBadge } from "./Activity";
 import { useDashboardState } from "./dataSource";
 import { useArrivals, useNow, useStoredState } from "./hooks";
-import { commitSource, computeMetrics, indexState, sortCommitsDesc, timeAgo, verificationConflicts } from "./lib";
+import { computeMetrics, indexState, sortCommitsDesc, timeAgo, verificationConflicts } from "./lib";
 import { NodeInspector } from "./NodeInspector";
 import type { Connection, Section, TestFilter } from "./Shell";
 import { PhyloMark, Sidebar, StatusStrip, TopBar } from "./Shell";
@@ -363,7 +363,7 @@ export function DashboardWorkspace({
                       canCommit={!!actingId}
                       busy={busy}
                       onCommit={async (changes: ComponentChange[], message: string) => {
-                        await act(() => data.commitChanges({ engineerId: actingId, message, changes, source: "dashboard" }));
+                        await act(() => data.commitChanges({ engineerId: actingId, message, changes, source: "manual" }));
                       }}
                     />
                   </aside>
@@ -457,7 +457,7 @@ function DockBar({
           <span className="shrink-0 font-medium">{latest.author.name}</span>
           <span className="min-w-0 truncate text-muted">{latest.message}</span>
           <Mono className="shrink-0 text-faint">r{latest.revision}</Mono>
-          {commitSource(latest) === "voice" && <VoiceBadge />}
+          <SourceBadge commit={latest} />
           <span className="shrink-0 font-mono text-[11px] text-faint">{timeAgo(latest.timestamp, now)}</span>
         </span>
       ) : (

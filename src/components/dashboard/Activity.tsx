@@ -1,10 +1,10 @@
 "use client";
 
-import { ChevronRight, GitCommitHorizontal, Mic } from "lucide-react";
+import { ChevronRight, Cpu, GitCommitHorizontal, Keyboard, Mic } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { EngineeringCommit, ProjectState, TestResult, TestRun } from "../../types";
-import type { NodeIndex } from "./lib";
+import type { DisplaySource, NodeIndex } from "./lib";
 import {
   commitDeltas,
   commitSource,
@@ -20,12 +20,21 @@ import {
 } from "./lib";
 import { Avatar, EmptyState, Mono, PanelHeader, SectionLabel, Segmented, StatusIcon, StatusPill, TestTag, runStatusToDisplay } from "./ui";
 
-/** Shown only for commits the backend explicitly marks as created through VoiceOS. */
-export function VoiceBadge() {
+const SOURCE_BADGE: Partial<Record<DisplaySource, { label: string; title: string; Icon: typeof Mic }>> = {
+  voice: { label: "Voice", title: "Described by voice and confirmed by the engineer", Icon: Mic },
+  typed: { label: "Typed", title: "Described in text and confirmed by the engineer", Icon: Keyboard },
+  rig: { label: "Rig", title: "Reported by a test rig", Icon: Cpu },
+  firmware: { label: "Firmware", title: "Raised from device telemetry and confirmed by an engineer", Icon: Cpu },
+};
+
+/** How a commit was captured. Manual and unrecorded sources show nothing. */
+export function SourceBadge({ commit }: { commit: EngineeringCommit }) {
+  const meta = SOURCE_BADGE[commitSource(commit)];
+  if (!meta) return null;
   return (
-    <span title="Reported through VoiceOS" className="inline-flex h-4 items-center gap-1 rounded-[3px] bg-voice/12 px-1 text-[10.5px] font-medium text-voice">
-      <Mic size={10} aria-hidden />
-      VoiceOS
+    <span title={meta.title} className="inline-flex h-4 shrink-0 items-center gap-1 rounded-[3px] bg-voice/12 px-1 text-[10.5px] font-medium text-voice">
+      <meta.Icon size={10} aria-hidden />
+      {meta.label}
     </span>
   );
 }
@@ -57,7 +66,7 @@ export function PropagationBanner({ commit, index }: { commit: EngineeringCommit
         <p className="min-w-0 flex-1 truncate text-[12.5px]">
           <span className="font-medium">{commit.author.name}</span> <span className="text-muted">committed</span> {commit.message}
         </p>
-        {commitSource(commit) === "voice" && <VoiceBadge />}
+        <SourceBadge commit={commit} />
         <Mono className="text-faint">r{commit.revision}</Mono>
       </div>
       <p className="mt-1 truncate pl-7 text-[11.5px] text-muted">
@@ -195,7 +204,7 @@ function CommitEntry({
             <span className="truncate font-medium text-fg">{commit.author.name}</span>
             <span className="shrink-0">committed</span>
             <Mono className="shrink-0 rounded-[3px] bg-raised px-1 text-[11px] text-fg">r{commit.revision}</Mono>
-            {commitSource(commit) === "voice" && <VoiceBadge />}
+            <SourceBadge commit={commit} />
             {isLatest && <span className="shrink-0 text-[10.5px] font-medium text-accent">Latest</span>}
             <time dateTime={commit.timestamp} title={new Date(commit.timestamp).toLocaleString()} className="ml-auto shrink-0 pl-2 font-mono text-[11px] text-faint">
               {timeAgo(commit.timestamp, now)}

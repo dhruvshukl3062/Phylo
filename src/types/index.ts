@@ -40,8 +40,13 @@ export interface ComponentChange {
   description?: string;
 }
 
-/** Where a commit was authored. Drives the dashboard's voice badge. */
-export type CommitSource = "voice" | "dashboard";
+/**
+ * How a commit was captured. Drives the dashboard's source badge.
+ * voice/typed: an engineer described the change. rig: a test rig reported it.
+ * firmware: device telemetry raised it and an engineer confirmed. manual: picked in the UI.
+ */
+export type CommitSource = "voice" | "typed" | "rig" | "firmware" | "manual";
+export const COMMIT_SOURCES = ["voice", "typed", "rig", "firmware", "manual"] as const satisfies readonly CommitSource[];
 
 export interface EngineeringCommit {
   id: string;

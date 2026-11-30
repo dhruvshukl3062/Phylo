@@ -24,7 +24,7 @@
   --color-sim: #a78bfa;
   --color-idle: #71717a;
 
-  /* Running tests and voice attribution share the interaction accent. */
+  /* Running tests and capture-source badges share the interaction accent. */
   --color-run: #7ca8f8;
   --color-voice: #7ca8f8;
 }

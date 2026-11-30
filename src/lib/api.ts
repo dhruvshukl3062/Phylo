@@ -1,6 +1,6 @@
 // SERVER ONLY. Shared plumbing for src/app/api route handlers.
 import { z } from "zod";
-import type { ApiError, ProjectState, StateResponse } from "../types";
+import { COMMIT_SOURCES, type ApiError, type ProjectState, type StateResponse } from "../types";
 import { getStore, StoreConfigError } from "./store";
 
 // ---------- Request schemas (mirror src/types/index.ts) ----------
@@ -17,7 +17,8 @@ export const commitSchema = z.object({
   engineerId,
   message: z.string().min(1),
   reason: z.string().optional(),
-  source: z.enum(["voice", "dashboard"]).optional(),
+  // "dashboard" is the pre-capture name for "manual"; older clients and stored commits still use it.
+  source: z.enum([...COMMIT_SOURCES, "dashboard"]).optional().transform((s) => (s === "dashboard" ? "manual" : s)),
   changes: z.array(componentChange).min(1),
   expectedStateVersion,
 });
