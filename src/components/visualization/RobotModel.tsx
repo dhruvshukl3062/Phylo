@@ -19,7 +19,7 @@ const RobotOrbit = dynamic(() => import("./RobotOrbit").then((module) => module.
 export function RobotModel(props: VisualizationProps) {
   const { state, highlightedNodeIds } = props;
   const tooltipId = useId();
-  const [mode, setMode] = useState<"2d" | "3d">("2d");
+  const [mode, setMode] = useState<"2d" | "3d">("3d");
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [hoveredId, setHoveredId] = useState<RobotRegionId>();
   const [focusedId, setFocusedId] = useState<RobotRegionId>();

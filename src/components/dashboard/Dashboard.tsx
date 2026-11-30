@@ -1,34 +1,27 @@
 "use client";
 
-import { AlertTriangle, RefreshCw, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ChevronDown, ChevronUp, Maximize2, Minimize2, RefreshCw, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { ApiError, ComponentChange, SimulationResult, TestResult } from "../../types";
-import { CommitTimeline } from "./CommitTimeline";
+import { ActivityFeed, PropagationBanner, VoiceBadge } from "./Activity";
 import { useDashboardState } from "./dataSource";
 import { useArrivals, useNow, useStoredState } from "./hooks";
-import { commitSource, computeMetrics, indexState, versionDrift } from "./lib";
+import { commitSource, computeMetrics, indexState, sortCommitsDesc, timeAgo, verificationConflicts } from "./lib";
 import { NodeInspector } from "./NodeInspector";
-import { PitRadio, PropagationBanner } from "./PitRadio";
-import type { Connection, Section } from "./Shell";
-import { MetricsStrip, PhyloMark, ProjectHeader, Sidebar } from "./Shell";
+import type { Connection, Section, TestFilter } from "./Shell";
+import { PhyloMark, Sidebar, StatusStrip, TopBar } from "./Shell";
 import type { SimulationSelection } from "./SimulationPanel";
 import { SimulationPanel } from "./SimulationPanel";
-import { Button, Mono, Segmented } from "./ui";
+import { Avatar, Button, IconButton, Mono, PanelHeader } from "./ui";
 import { VerificationPanel } from "./VerificationPanel";
 import { DependencyGraph, RobotModel } from "./visualization";
 
 // The shared ProjectState contract has no project name yet.
 const ROBOT_NAME = process.env.NEXT_PUBLIC_PHYLO_ROBOT_NAME ?? "Competition Robot";
+const CONNECTION_CODES = ["NETWORK_ERROR", "STORE_NOT_CONFIGURED", "PROJECT_NOT_SEEDED"];
 
-const SECTION_ANCHOR: Partial<Record<Section, string>> = {
-  graph: "section-graph",
-  schematic: "section-graph",
-  commits: "section-commits",
-  tests: "section-tests",
-  simulate: "section-simulate",
-  activity: "section-activity",
-};
+type Focus = "robot" | "graph" | null;
 
 export function Dashboard() {
   const data = useDashboardState();
@@ -36,9 +29,11 @@ export function Dashboard() {
   const now = useNow();
   const { newCommitIds, propagation } = useArrivals(state);
 
-  const [section, setSection] = useState<Section>("overview");
-  const [flashed, setFlashed] = useState<Section | null>(null);
-  const [view, setView] = useStoredState<"graph" | "robot">("phylo.view", "graph");
+  const [section, setSection] = useState<Section>("workspace");
+  const [nav, setNav] = useStoredState<"expanded" | "collapsed">("phylo.nav", "expanded");
+  const [focus, setFocus] = useState<Focus>(null);
+  const [dockOpen, setDockOpen] = useState(true);
+  const [testFilter, setTestFilter] = useState<TestFilter>("all");
   const [actingId, setActingId] = useStoredState<string>("phylo.engineer", "");
   const [selectedCommitId, setSelectedCommitId] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>();
@@ -64,41 +59,42 @@ export function Dashboard() {
     if (state && state.engineers.length && !state.engineers.some((e) => e.id === actingId)) setActingId(state.engineers[0].id);
   }, [state, actingId, setActingId]);
 
+  // Short laptop/projector screens start with the dock collapsed so the robot and graph keep their height.
+  useEffect(() => {
+    if (window.matchMedia("(max-height: 800px)").matches) setDockOpen(false);
+  }, []);
+
+  // The simulation drawer takes horizontal space, so give the robot and graph the full height.
+  useEffect(() => {
+    if (section === "simulation") setDockOpen(false);
+  }, [section]);
+
+  useEffect(() => {
+    if (!focus) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFocus(null);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [focus]);
+
   const index = useMemo(() => (state ? indexState(state) : null), [state]);
   const metrics = useMemo(() => (state ? computeMetrics(state) : null), [state]);
-  const conflicts = useMemo(
-    () => (state && index ? state.testRuns.filter((r) => r.status === "running" && versionDrift(r.componentVersions, index).length > 0).length : 0),
-    [state, index],
-  );
-  const explicitCommit = selectedCommitId && selectedCommitId !== "__none__" ? state?.commits.find((c) => c.id === selectedCommitId) : undefined;
+  const conflictCount = useMemo(() => (state && index ? new Set(verificationConflicts(state, index).map((c) => c.run.testId)).size : 0), [state, index]);
+  const explicitCommit = selectedCommitId ? state?.commits.find((c) => c.id === selectedCommitId) : undefined;
+  const simActive = simSelection.componentIds.length > 0;
 
-  // Graph highlight priority: hypothetical preview, then a chosen commit, then live propagation, then a system filter.
-  const highlight = useMemo((): { ids: string[]; label: string } => {
+  // Highlight priority: hypothetical preview, then a chosen commit, then live propagation, then a system filter.
+  const highlight = useMemo((): { ids: string[]; label: string; tone: "sim" | "commit" | "live" | "system" | null } => {
     if (simSelection.componentIds.length)
       return {
         ids: [...new Set([...simSelection.componentIds, ...(simResult?.affectedComponentIds ?? []), ...(simResult?.affectedTestIds ?? [])])],
         label: "Hypothetical impact",
+        tone: "sim",
       };
-    if (explicitCommit) return { ids: [...explicitCommit.affectedComponentIds, ...explicitCommit.affectedTestIds], label: `Impact of r${explicitCommit.revision}` };
-    if (propagation) return { ids: [...propagation.affectedComponentIds, ...propagation.affectedTestIds], label: "Change propagating" };
-    if (category && state) return { ids: state.components.filter((c) => c.category === category).map((c) => c.id), label: category };
-    return { ids: [], label: "" };
+    if (explicitCommit) return { ids: [...explicitCommit.affectedComponentIds, ...explicitCommit.affectedTestIds], label: `Impact of r${explicitCommit.revision}`, tone: "commit" };
+    if (propagation) return { ids: [...propagation.affectedComponentIds, ...propagation.affectedTestIds], label: "Change propagating", tone: "live" };
+    if (category && state) return { ids: state.components.filter((c) => c.category === category).map((c) => c.id), label: category, tone: "system" };
+    return { ids: [], label: "", tone: null };
   }, [simSelection, simResult, explicitCommit, propagation, category, state]);
-
-  const goTo = useCallback(
-    (s: Section) => {
-      setSection(s);
-      if (s === "graph") setView("graph");
-      if (s === "schematic") setView("robot");
-      const anchor = SECTION_ANCHOR[s];
-      if (anchor) {
-        document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        setFlashed(s);
-        setTimeout(() => setFlashed((f) => (f === s ? null : f)), 1200);
-      }
-    },
-    [setView],
-  );
 
   const act = useCallback(
     async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
@@ -117,34 +113,101 @@ export function Dashboard() {
     [data],
   );
 
+  const exitSimulation = useCallback(() => {
+    setSimSelection((s) => ({ ...s, componentIds: [] }));
+    setSimResult(null);
+    setSection((s) => (s === "simulation" ? "workspace" : s));
+  }, []);
+
+  const openTests = useCallback(
+    (f: TestFilter) => {
+      setTestFilter(f);
+      if (section === "workspace" || section === "simulation") {
+        setFocus(null);
+        setDockOpen(true);
+      } else setSection("verification");
+    },
+    [section],
+  );
+
+  const selectNode = useCallback((id: string) => setSelectedNodeId((c) => (c === id ? undefined : id)), []);
+
   // Only connection-level failures mark the engine unreachable; a rejected action is shown in its own banner.
-  const CONNECTION_CODES = ["NETWORK_ERROR", "STORE_NOT_CONFIGURED", "PROJECT_NOT_SEEDED"];
   const connectionLost = !!error && (CONNECTION_CODES.includes(error.code) || /^HTTP_5/.test(error.code));
   const connection: Connection = loadError || (connectionLost && !busy) ? "error" : state ? "synced" : "connecting";
-  const liveVoice = !!propagation && commitSource(propagation) === "voice";
-  const isFlash = (s: Section) => flashed === s || (flashed === "schematic" && s === "graph");
+  const showWorkspace = section === "workspace" || section === "simulation";
+
+  const verification = state && index && (
+    <VerificationPanel
+      state={state}
+      index={index}
+      now={now}
+      actingEngineerId={actingId}
+      busy={busy}
+      reportedResults={reportedResults}
+      selectedNodeId={selectedNodeId}
+      onSelectNode={setSelectedNodeId}
+      filter={testFilter}
+      onFilter={setTestFilter}
+      onStart={(testId) => void act(() => data.startTest({ testId, engineerId: actingId }))}
+      onComplete={(runId, result) =>
+        void act(async () => {
+          reportedResults.set(runId, result);
+          return data.completeTest({ runId, engineerId: actingId, result });
+        })
+      }
+      headerRight={
+        showWorkspace ? (
+          <span className="hidden lg:block">
+            <IconButton label="Collapse activity and verification" onClick={() => setDockOpen(false)}>
+              <ChevronDown size={14} />
+            </IconButton>
+          </span>
+        ) : undefined
+      }
+    />
+  );
+
+  const activity = (variant: "dock" | "page") =>
+    state &&
+    index && (
+      <ActivityFeed
+        state={state}
+        index={index}
+        now={now}
+        newCommitIds={newCommitIds}
+        selectedCommitId={selectedCommitId}
+        onSelectCommit={setSelectedCommitId}
+        reportedResults={reportedResults}
+        variant={variant}
+      />
+    );
 
   return (
-    <div className="flex min-h-dvh xl:h-dvh xl:overflow-hidden">
+    <div className="flex min-h-dvh lg:h-dvh lg:overflow-hidden">
       <Sidebar
         section={section}
-        onSection={goTo}
+        onSection={setSection}
+        collapsed={nav === "collapsed"}
         robotName={ROBOT_NAME}
         state={state}
-        liveVoice={liveVoice}
-        activeCategory={category}
-        onCategory={setCategory}
+        liveCommit={!!propagation}
+        simActive={simActive}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <ProjectHeader
+        <TopBar
           state={state}
           connection={connection}
           robotName={ROBOT_NAME}
+          section={section}
+          onSection={setSection}
+          navCollapsed={nav === "collapsed"}
+          onToggleNav={() => setNav(nav === "collapsed" ? "expanded" : "collapsed")}
           engineers={state?.engineers ?? []}
           actingEngineerId={actingId}
           onActingEngineer={setActingId}
-          section={section}
-          onSection={goTo}
+          simActive={simActive}
+          onExitSimulation={exitSimulation}
         />
 
         {!state || !index || !metrics ? (
@@ -155,108 +218,105 @@ export function Dashboard() {
           />
         ) : (
           <>
-            <MetricsStrip state={state} index={index} metrics={metrics} conflicts={conflicts} now={now} onOpen={goTo} />
+            <StatusStrip state={state} index={index} metrics={metrics} conflicts={conflictCount} now={now} onOpen={openTests} />
 
             {actionError && (
-              <div className="flex items-center gap-2 border-b border-bad/30 bg-bad/[0.07] px-5 py-2 text-[12.5px]">
+              <div role="alert" className="flex shrink-0 items-center gap-2 border-b border-bad/30 bg-bad/[0.07] px-4 py-1.5 text-[12px]">
                 <AlertTriangle size={13} className="shrink-0 text-bad" />
                 <p className="flex-1 text-muted">{actionError}</p>
-                <button onClick={() => setActionError(null)} className="text-faint hover:text-fg" title="Dismiss">
+                <IconButton label="Dismiss error" onClick={() => setActionError(null)}>
                   <X size={13} />
-                </button>
+                </IconButton>
               </div>
             )}
 
-            <div className="grid flex-1 grid-cols-[minmax(0,1fr)] gap-px bg-line xl:min-h-0 xl:grid-cols-[minmax(0,1fr)_460px]">
-              {/* Left: graph over verification + simulation */}
-              <div className="grid min-w-0 gap-px bg-line xl:min-h-0 xl:grid-rows-[minmax(0,1fr)_minmax(0,330px)]">
-                <section
-                  id="section-graph"
-                  className={`relative flex h-[520px] min-w-0 flex-col bg-panel transition-shadow duration-700 xl:h-auto xl:min-h-0 ${
-                    isFlash("graph") ? "shadow-[inset_0_0_0_1px_var(--color-run)]" : ""
-                  }`}
-                >
-                  <div className="flex h-11 shrink-0 items-center gap-3 overflow-hidden border-b border-line px-4">
-                    <h2 className="truncate text-[13.5px] font-medium whitespace-nowrap">{view === "graph" ? "Dependency graph" : "Robot schematic"}</h2>
-                    <Segmented
-                      value={view}
-                      onChange={(v) => setView(v)}
-                      options={[
-                        { id: "graph", label: "Graph" },
-                        { id: "robot", label: "Schematic" },
-                      ]}
-                    />
-                    <Legend />
-                    {busy && <RefreshCw size={12} className="animate-spin text-faint" />}
-                  </div>
-                  <div
-                    className={`relative min-h-0 flex-1 bg-[radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:22px_22px] ${
-                      // The graph shrinks to fit; the robot view keeps its natural height and scrolls inside the panel.
-                      view === "graph" ? "overflow-hidden [&>*]:!min-h-0" : "overflow-y-auto"
-                    }`}
-                  >
-                    {view === "graph" ? (
-                      <DependencyGraph state={state} highlightedNodeIds={highlight.ids} selectedNodeId={selectedNodeId} onNodeSelect={(id) => setSelectedNodeId((c) => (c === id ? undefined : id))} />
-                    ) : (
-                      <RobotModel state={state} highlightedNodeIds={highlight.ids} selectedNodeId={selectedNodeId} onNodeSelect={(id) => setSelectedNodeId((c) => (c === id ? undefined : id))} />
-                    )}
-
-                    {highlight.label && (
-                      <div className="pointer-events-none absolute top-3 left-4 flex items-center gap-1.5 rounded-[6px] border border-line bg-panel/90 px-2 py-1 text-[11.5px] text-muted backdrop-blur">
-                        <span className="h-px w-3 border-t border-dashed border-warn" />
-                        {highlight.label}
-                        <Mono className="text-faint">· {highlight.ids.length} nodes</Mono>
-                      </div>
-                    )}
-
-                    {selectedNodeId && (
-                      <NodeInspector
-                        id={selectedNodeId}
-                        state={state}
-                        index={index}
-                        now={now}
-                        onClose={() => setSelectedNodeId(undefined)}
-                        onSimulate={(id) => {
-                          setSimSelection((s) => ({ ...s, componentIds: [...new Set([...s.componentIds, id])] }));
-                          setSelectedNodeId(undefined);
-                          goTo("simulate");
-                        }}
-                        onOpenTests={() => goTo("tests")}
+            <main className="flex min-h-0 flex-1 flex-col lg:overflow-hidden">
+              {/* The workspace stays mounted so the 3D canvas and graph keep their state across views. */}
+              <div className={showWorkspace ? "flex min-h-0 flex-1 flex-col gap-px bg-line lg:flex-row" : "hidden"}>
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-px">
+                  <div className={`grid min-h-0 min-w-0 flex-1 gap-px ${focus ? "lg:grid-cols-1" : "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"}`}>
+                    <section aria-label="Digital twin" className={`${focus === "graph" ? "hidden" : "flex"} h-[600px] min-h-0 min-w-0 flex-col bg-panel lg:h-auto`}>
+                      <PanelHeader
+                        title="Digital twin"
+                        meta={`${state.components.length} components`}
+                        right={<FocusToggle panel="robot" focus={focus} onFocus={setFocus} label="digital twin" />}
                       />
-                    )}
-
-                    {propagation && (
-                      <div className="pointer-events-none absolute top-3 right-4 z-20 w-full max-w-[420px]">
-                        <div className="pointer-events-auto">
-                          <PropagationBanner commit={propagation} index={index} />
+                      <div className="relative min-h-0 flex-1">
+                        <div className="absolute inset-0 overflow-y-auto [&_[data-mode='3d']]:!min-h-[220px]">
+                          <RobotModel state={state} highlightedNodeIds={highlight.ids} selectedNodeId={selectedNodeId} onNodeSelect={selectNode} />
                         </div>
                       </div>
+                    </section>
+
+                    <section aria-label="Dependency graph" className={`${focus === "robot" ? "hidden" : "flex"} h-[600px] min-h-0 min-w-0 flex-col bg-panel lg:h-auto`}>
+                      <PanelHeader
+                        title="Dependency graph"
+                        right={
+                          <>
+                            {highlight.label && <HighlightChip label={highlight.label} count={highlight.ids.length} tone={highlight.tone} />}
+                            {busy && <RefreshCw size={12} className="animate-spin text-faint" aria-label="Saving" />}
+                            <select
+                              aria-label="Highlight a system"
+                              value={category ?? ""}
+                              onChange={(e) => setCategory(e.target.value || null)}
+                              className="h-6 max-w-[130px] rounded-[5px] border border-line bg-raised px-1 text-[11.5px] text-fg"
+                            >
+                              <option value="">All systems</option>
+                              {[...new Set(state.components.map((c) => c.category))].map((cat) => (
+                                <option key={cat} value={cat}>
+                                  {cat} ({state.components.filter((c) => c.category === cat).length})
+                                </option>
+                              ))}
+                            </select>
+                            <FocusToggle panel="graph" focus={focus} onFocus={setFocus} label="dependency graph" />
+                          </>
+                        }
+                      />
+                      <div className="relative min-h-0 flex-1 overflow-hidden">
+                        <div className="absolute inset-0 [&>*]:!min-h-0">
+                          <DependencyGraph state={state} highlightedNodeIds={highlight.ids} selectedNodeId={selectedNodeId} onNodeSelect={selectNode} />
+                        </div>
+                        {propagation && (
+                          <div className="pointer-events-none absolute top-12 right-3 z-20 w-[min(400px,calc(100%-1.5rem))]">
+                            <div className="pointer-events-auto">
+                              <PropagationBanner commit={propagation} index={index} />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                      {selectedNodeId && (index.components.has(selectedNodeId) || index.tests.has(selectedNodeId)) ? (
+                        <NodeInspector
+                          id={selectedNodeId}
+                          state={state}
+                          index={index}
+                          now={now}
+                          onClose={() => setSelectedNodeId(undefined)}
+                          onSimulate={(id) => {
+                            setSimSelection((s) => ({ ...s, componentIds: [...new Set([...s.componentIds, id])] }));
+                            setSection("simulation");
+                          }}
+                          onOpenTests={() => openTests("all")}
+                        />
+                      ) : (
+                        <Legend />
+                      )}
+                    </section>
+                  </div>
+
+                  <div className={focus ? "hidden" : "flex shrink-0 flex-col"}>
+                    {dockOpen ? (
+                      <div className="grid gap-px bg-line md:grid-cols-2 lg:h-[clamp(240px,34vh,320px)]">
+                        <div className="h-[420px] min-h-0 lg:h-auto">{activity("dock")}</div>
+                        <div className="h-[420px] min-h-0 lg:h-auto">{verification}</div>
+                      </div>
+                    ) : (
+                      <DockBar state={state} now={now} newCommitIds={newCommitIds} onOpen={() => setDockOpen(true)} />
                     )}
                   </div>
-                </section>
+                </div>
 
-                <div className="grid grid-cols-[minmax(0,1fr)] gap-px bg-line md:grid-cols-2 xl:min-h-0">
-                  <div className="h-[420px] xl:h-auto xl:min-h-0">
-                    <VerificationPanel
-                      state={state}
-                      index={index}
-                      now={now}
-                      actingEngineerId={actingId}
-                      busy={busy}
-                      reportedResults={reportedResults}
-                      selectedNodeId={selectedNodeId}
-                      onSelectNode={setSelectedNodeId}
-                      flash={isFlash("tests")}
-                      onStart={(testId) => void act(() => data.startTest({ testId, engineerId: actingId }))}
-                      onComplete={(runId, result) =>
-                        void act(async () => {
-                          reportedResults.set(runId, result);
-                          return data.completeTest({ runId, engineerId: actingId, result });
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="h-[420px] xl:h-auto xl:min-h-0">
+                {section === "simulation" && (
+                  <aside className="h-[560px] min-h-0 shrink-0 lg:h-auto lg:w-[340px] xl:w-[360px]">
                     <SimulationPanel
                       state={state}
                       index={index}
@@ -264,46 +324,20 @@ export function Dashboard() {
                       onSelection={setSimSelection}
                       simulate={data.simulateChanges}
                       onResult={setSimResult}
+                      onClose={exitSimulation}
                       canCommit={!!actingId}
                       busy={busy}
-                      flash={isFlash("simulate")}
                       onCommit={async (changes: ComponentChange[], message: string) => {
                         await act(() => data.commitChanges({ engineerId: actingId, message, changes, source: "dashboard" }));
                       }}
                     />
-                  </div>
-                </div>
+                  </aside>
+                )}
               </div>
 
-              {/* Right: voice activity over commit history */}
-              <div className="grid gap-px bg-line xl:min-h-0 xl:grid-rows-[minmax(0,1fr)_minmax(0,1.15fr)]">
-                <div className="h-[460px] xl:h-auto xl:min-h-0">
-                  <PitRadio
-                    state={state}
-                    index={index}
-                    now={now}
-                    newCommitIds={newCommitIds}
-                    live={connection === "synced"}
-                    flash={isFlash("activity")}
-                    onOpenCommit={(id) => {
-                      setSelectedCommitId(id);
-                      goTo("commits");
-                    }}
-                  />
-                </div>
-                <div className="h-[560px] xl:h-auto xl:min-h-0">
-                  <CommitTimeline
-                    state={state}
-                    index={index}
-                    now={now}
-                    newCommitIds={newCommitIds}
-                    selectedId={selectedCommitId}
-                    onSelect={setSelectedCommitId}
-                    flash={isFlash("commits")}
-                  />
-                </div>
-              </div>
-            </div>
+              {section === "commits" && <PageFrame>{activity("page")}</PageFrame>}
+              {section === "verification" && <PageFrame wide>{verification}</PageFrame>}
+            </main>
           </>
         )}
       </div>
@@ -311,23 +345,92 @@ export function Dashboard() {
   );
 }
 
+function PageFrame({ children, wide }: { children: ReactNode; wide?: boolean }) {
+  return (
+    <div className="flex min-h-0 flex-1 justify-center p-0 lg:p-4">
+      <div className={`h-[calc(100dvh-88px)] w-full overflow-hidden border-line lg:h-auto lg:rounded-[8px] lg:border ${wide ? "max-w-[1180px]" : "max-w-[920px]"}`}>{children}</div>
+    </div>
+  );
+}
+
+function FocusToggle({ panel, focus, onFocus, label }: { panel: Exclude<Focus, null>; focus: Focus; onFocus: (f: Focus) => void; label: string }) {
+  const active = focus === panel;
+  return (
+    <span className="hidden lg:block">
+      <IconButton label={active ? "Restore workspace layout" : `Expand ${label}`} pressed={active} onClick={() => onFocus(active ? null : panel)}>
+        {active ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+      </IconButton>
+    </span>
+  );
+}
+
+function HighlightChip({ label, count, tone }: { label: string; count: number; tone: "sim" | "commit" | "live" | "system" | null }) {
+  const color = tone === "sim" ? "var(--color-sim)" : tone === "live" ? "var(--color-warn)" : tone === "commit" ? "var(--color-accent)" : "var(--color-muted)";
+  return (
+    <span className="hidden max-w-[200px] min-w-0 items-center gap-1.5 rounded-[5px] border border-line bg-bg px-1.5 py-0.5 text-[11px] text-muted 2xl:flex">
+      <span className={`h-px w-3 shrink-0 border-t ${tone === "sim" ? "border-dashed" : ""}`} style={{ borderColor: color }} aria-hidden />
+      <span className="truncate">{label}</span>
+      <Mono className="text-[10.5px] text-faint">{count}</Mono>
+    </span>
+  );
+}
+
 function Legend() {
   const item = (color: string, label: string) => (
     <span className="flex items-center gap-1.5">
-      <span className="h-2 w-2 rounded-full" style={{ background: color }} />
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
       {label}
     </span>
   );
   return (
-    <div className="ml-auto hidden items-center gap-3.5 text-[12px] text-muted 2xl:flex">
-      {item("var(--color-ok)", "Verified")}
+    <div className="flex h-11 shrink-0 items-center gap-4 overflow-hidden border-t border-line px-3 text-[11.5px] whitespace-nowrap text-faint">
+      {item("var(--color-ok)", "Valid")}
       {item("var(--color-warn)", "Stale")}
       {item("var(--color-bad)", "Failed")}
       {item("var(--color-run)", "Running")}
       <span className="flex items-center gap-1.5">
-        <span className="w-3.5 border-t border-dashed border-warn" />
+        <span className="w-3.5 border-t border-accent" />
         Propagation
       </span>
+      <span className="flex items-center gap-1.5">
+        <span className="w-3.5 border-t border-dashed border-sim" />
+        What-if
+      </span>
+      <span className="ml-auto hidden 2xl:inline">Select a node to inspect it</span>
+    </div>
+  );
+}
+
+function DockBar({
+  state,
+  now,
+  newCommitIds,
+  onOpen,
+}: {
+  state: NonNullable<ReturnType<typeof useDashboardState>["state"]>;
+  now: number;
+  newCommitIds: Set<string>;
+  onOpen: () => void;
+}) {
+  const latest = sortCommitsDesc(state.commits)[0];
+  return (
+    <div className="flex h-10 items-center gap-3 bg-panel px-3 text-[12px]">
+      <span className="shrink-0 text-faint">Latest</span>
+      {latest ? (
+        <span key={latest.id} className={`flex min-w-0 flex-1 items-center gap-2 rounded-[4px] px-1 ${newCommitIds.has(latest.id) ? "phylo-arrive" : ""}`}>
+          <Avatar engineer={latest.author} size={18} />
+          <span className="shrink-0 font-medium">{latest.author.name}</span>
+          <span className="min-w-0 truncate text-muted">{latest.message}</span>
+          <Mono className="shrink-0 text-faint">r{latest.revision}</Mono>
+          {commitSource(latest) === "voice" && <VoiceBadge />}
+          <span className="shrink-0 font-mono text-[11px] text-faint">{timeAgo(latest.timestamp, now)}</span>
+        </span>
+      ) : (
+        <span className="flex-1 text-muted">No engineering commits yet</span>
+      )}
+      <Button variant="ghost" onClick={onOpen}>
+        <ChevronUp size={12} aria-hidden /> Activity &amp; verification
+      </Button>
     </div>
   );
 }
@@ -343,7 +446,7 @@ function LoadingOrError({ loading, error, onRetry }: { loading: boolean; error: 
           <p className="mt-2 text-[11.5px] text-faint">
             Check that <Mono>.env.local</Mono> has the Supabase values and the server was restarted after adding it.
           </p>
-          <div className="mt-3">
+          <div className="mt-3 flex justify-center">
             <Button onClick={onRetry}>
               <RefreshCw size={11} /> Retry
             </Button>
@@ -354,12 +457,9 @@ function LoadingOrError({ loading, error, onRetry }: { loading: boolean; error: 
   }
   return (
     <div className="flex flex-1 flex-col" aria-busy={loading}>
-      <div className="grid grid-cols-2 gap-px border-b border-line bg-line xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="bg-panel px-5 py-4">
-            <div className="h-2.5 w-24 animate-pulse rounded bg-raised" />
-            <div className="mt-3 h-6 w-14 animate-pulse rounded bg-raised" />
-          </div>
+      <div className="flex h-10 items-center gap-6 border-b border-line bg-panel px-4">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="h-2.5 w-20 animate-pulse rounded bg-raised" />
         ))}
       </div>
       <div className="grid flex-1 place-items-center">

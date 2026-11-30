@@ -1,6 +1,6 @@
 // Pure display helpers for the dashboard. Nothing here decides verification
 // validity: statuses, versions and affected IDs always come from backend state.
-import { explainDependency } from "../../engine";
+import { explainDependency, getReportedTestResult } from "../../engine";
 import type {
   Component,
   ComponentVersions,
@@ -8,6 +8,7 @@ import type {
   EngineeringCommit,
   Engineer,
   ProjectState,
+  TestResult,
   TestRun,
   VerificationStatus,
   VerificationTest,
@@ -179,6 +180,47 @@ export function directDependents(state: ProjectState, id: string): string[] {
 
 export function directUpstream(state: ProjectState, id: string): string[] {
   return state.dependencies.filter((d) => d.target === id).map((d) => d.source);
+}
+
+/** The result an engineer reported for a completed run, as recorded by the engine. */
+export function reportedResult(run: TestRun, sessionReports?: ReadonlyMap<string, TestResult>): TestResult | undefined {
+  return getReportedTestResult(run) ?? sessionReports?.get(run.id);
+}
+
+export interface VerificationConflict {
+  run: TestRun;
+  /** True while the run is still in progress against hardware that has since changed. */
+  live: boolean;
+  drift: VersionDelta[];
+}
+
+/**
+ * Runs whose captured component versions no longer match the current robot:
+ * in-progress runs with drift, plus the latest recorded conflict per test that
+ * has not been superseded by a valid run.
+ */
+export function verificationConflicts(state: ProjectState, index: NodeIndex): VerificationConflict[] {
+  const out: VerificationConflict[] = [];
+  for (const run of state.testRuns) {
+    if (run.status !== "running") continue;
+    const drift = versionDrift(run.componentVersions, index);
+    if (drift.length) out.push({ run, live: true, drift });
+  }
+  for (const run of latestRunByTest(state.testRuns).values()) {
+    if (run.status !== "conflict" || index.tests.get(run.testId)?.status === "valid") continue;
+    const ids = run.conflictingComponentIds?.length ? run.conflictingComponentIds : Object.keys(run.componentVersions);
+    const drift = ids
+      .map((componentId) => ({ componentId, from: run.componentVersions[componentId], to: index.components.get(componentId)?.version }))
+      .filter((d) => d.from !== d.to);
+    out.push({ run, live: false, drift });
+  }
+  return out;
+}
+
+export function formatElapsed(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  const m = Math.floor(s / 60);
+  return `${m}m ${String(s % 60).padStart(2, "0")}s`;
 }
 
 export function plural(n: number, word: string): string {

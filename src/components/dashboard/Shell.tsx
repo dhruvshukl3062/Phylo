@@ -1,23 +1,21 @@
 "use client";
 
-import { AlertTriangle, Beaker, Bot, ChevronsUpDown, FlaskConical, GitCommitHorizontal, LayoutGrid, Network, Radio, UserRound } from "lucide-react";
+import { AlertTriangle, Beaker, Bot, FlaskConical, GitCommitHorizontal, LayoutGrid, PanelLeftClose, PanelLeftOpen, UserRound, X } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { Engineer, ProjectState } from "../../types";
 import type { DashboardMetrics, NodeIndex } from "./lib";
-import { commitSource, invalidatingCommit, nodeName, timeAgo } from "./lib";
-import { Avatar } from "./ui";
+import { formatElapsed, invalidatingCommit, nodeName, timeAgo } from "./lib";
+import { Avatar, IconButton } from "./ui";
 
-export type Section = "overview" | "graph" | "commits" | "tests" | "simulate" | "schematic" | "activity";
+export type Section = "workspace" | "commits" | "verification" | "simulation";
+export type TestFilter = "all" | "stale" | "failed" | "running";
 
-const NAV: { id: Section; label: string; Icon: typeof Radio }[] = [
-  { id: "overview", label: "Overview", Icon: LayoutGrid },
-  { id: "graph", label: "Dependency graph", Icon: Network },
+export const NAV: { id: Section; label: string; Icon: typeof Bot }[] = [
+  { id: "workspace", label: "Workspace", Icon: LayoutGrid },
   { id: "commits", label: "Commits", Icon: GitCommitHorizontal },
-  { id: "tests", label: "Verification", Icon: FlaskConical },
-  { id: "simulate", label: "Simulation", Icon: Beaker },
-  { id: "schematic", label: "Robot schematic", Icon: Bot },
-  { id: "activity", label: "Voice activity", Icon: Radio },
+  { id: "verification", label: "Verification", Icon: FlaskConical },
+  { id: "simulation", label: "Simulation", Icon: Beaker },
 ];
 
 export function PhyloMark({ size = 18 }: { size?: number }) {
@@ -34,153 +32,190 @@ export function PhyloMark({ size = 18 }: { size?: number }) {
 export function Sidebar({
   section,
   onSection,
+  collapsed,
   robotName,
   state,
-  liveVoice,
-  activeCategory,
-  onCategory,
+  liveCommit,
+  simActive,
 }: {
   section: Section;
   onSection: (s: Section) => void;
+  collapsed: boolean;
   robotName: string;
   state: ProjectState | null;
-  liveVoice: boolean;
-  activeCategory: string | null;
-  onCategory: (c: string | null) => void;
+  liveCommit: boolean;
+  simActive: boolean;
 }) {
-  const stale = state ? state.tests.filter((t) => t.status === "stale" || t.status === "failed").length : 0;
-  const counts: Partial<Record<Section, ReactNode>> = {
-    commits: state?.commits.length || undefined,
-    tests: stale ? <span className="text-warn">{stale}</span> : undefined,
-    activity: liveVoice ? <span className="block h-1.5 w-1.5 rounded-full bg-voice" /> : undefined,
+  const attention = state ? state.tests.filter((t) => t.status === "stale" || t.status === "failed").length : 0;
+  const badge: Partial<Record<Section, ReactNode>> = {
+    commits: liveCommit ? <span className="block h-1.5 w-1.5 rounded-full bg-accent" aria-label="New commit" /> : state?.commits.length || undefined,
+    verification: attention ? <span className="text-warn">{attention}</span> : undefined,
+    simulation: simActive ? <span className="block h-1.5 w-1.5 rotate-45 bg-sim" aria-label="Preview active" /> : undefined,
   };
-  const categories = state ? [...new Set(state.components.map((c) => c.category))] : [];
 
   return (
-    <aside className="hidden w-[220px] shrink-0 flex-col border-r border-line bg-panel lg:flex">
-      <div className="flex h-12 items-center gap-2 border-b border-line px-4">
+    <aside
+      className={`hidden shrink-0 flex-col border-r border-line bg-sidebar transition-[width] duration-200 lg:flex ${collapsed ? "w-14" : "w-[196px]"}`}
+      aria-label="Primary"
+    >
+      <div className={`flex h-12 shrink-0 items-center gap-2 border-b border-line ${collapsed ? "justify-center" : "px-3.5"}`}>
         <PhyloMark />
-        <span className="text-[14px] font-semibold tracking-tight">Phylo</span>
-        <span className="ml-auto rounded-[4px] border border-line px-1.5 font-mono text-[10px] text-faint">beta</span>
+        {!collapsed && <span className="text-[14px] font-semibold tracking-tight">Phylo</span>}
       </div>
 
-      <div className="p-2">
-        <div className="flex h-9 items-center gap-2 rounded-[6px] border border-line bg-raised px-2.5 text-[12.5px]">
-          <Bot size={14} className="text-muted" />
-          <span className="truncate">{robotName}</span>
-          <ChevronsUpDown size={12} className="ml-auto text-faint" />
-        </div>
+      <div className={collapsed ? "flex justify-center py-2.5" : "p-2"}>
+        {collapsed ? (
+          <span title={robotName} className="grid h-8 w-8 place-items-center rounded-[6px] border border-line bg-panel text-muted">
+            <Bot size={15} />
+          </span>
+        ) : (
+          <div className="flex items-center gap-2.5 rounded-[6px] border border-line bg-panel px-2.5 py-1.5">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-[5px] bg-raised text-muted">
+              <Bot size={13} />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-[12.5px] font-medium">{robotName}</span>
+              <span className="block font-mono text-[10.5px] text-faint">{state ? `${state.components.length} parts · r${state.revision}` : "Loading"}</span>
+            </span>
+          </div>
+        )}
       </div>
 
-      <nav className="flex flex-col gap-px px-2">
-        <div className="px-2 pt-2 pb-1 text-[10.5px] tracking-wide text-faint uppercase">Workspace</div>
-        {NAV.map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            onClick={() => onSection(id)}
-            className={`flex h-7 items-center gap-2 rounded-[5px] px-2 text-[12.5px] transition-colors ${
-              section === id ? "bg-hover text-fg" : "text-muted hover:bg-hover/60 hover:text-fg"
-            }`}
-          >
-            <Icon size={14} />
-            {label}
-            {counts[id] !== undefined && <span className="ml-auto font-mono text-[11px] text-faint">{counts[id]}</span>}
-          </button>
-        ))}
+      <nav className={`flex flex-col gap-0.5 ${collapsed ? "items-center px-2" : "px-2"}`}>
+        {NAV.map(({ id, label, Icon }) => {
+          const active = section === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onSection(id)}
+              aria-current={active ? "page" : undefined}
+              title={collapsed ? label : undefined}
+              className={`relative flex h-8 items-center gap-2.5 rounded-[6px] text-[12.5px] transition-colors ${
+                collapsed ? "w-9 justify-center" : "px-2.5"
+              } ${active ? "bg-hover text-fg" : "text-muted hover:bg-hover/50 hover:text-fg"}`}
+            >
+              <Icon size={15} strokeWidth={1.8} className={active ? "text-fg" : undefined} />
+              {collapsed ? <span className="sr-only">{label}</span> : label}
+              {badge[id] !== undefined &&
+                (collapsed ? (
+                  <span className="absolute top-1 right-1 font-mono text-[9px] leading-none">{badge[id]}</span>
+                ) : (
+                  <span className="ml-auto font-mono text-[11px] text-faint">{badge[id]}</span>
+                ))}
+            </button>
+          );
+        })}
       </nav>
 
-      {categories.length > 0 && (
-        <nav className="mt-3 flex flex-col gap-px px-2">
-          <div className="px-2 pt-2 pb-1 text-[10.5px] tracking-wide text-faint uppercase">Systems</div>
-          {categories.map((cat) => {
-            const comps = state!.components.filter((c) => c.category === cat);
-            return (
-              <button
-                key={cat}
-                onClick={() => onCategory(activeCategory === cat ? null : cat)}
-                title="Highlight on graph"
-                className={`flex h-7 items-center gap-2 rounded-[5px] px-2 text-[12.5px] transition-colors ${
-                  activeCategory === cat ? "bg-hover text-fg" : "text-muted hover:bg-hover/60 hover:text-fg"
-                }`}
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-faint" />
-                {cat}
-                <span className="ml-auto font-mono text-[11px] text-faint">{comps.length}</span>
-              </button>
-            );
-          })}
-        </nav>
+      {!collapsed && (
+        <p className="mt-auto border-t border-line px-3.5 py-3 text-[11px] leading-relaxed text-faint">
+          A completed test is not necessarily a currently valid test.
+        </p>
       )}
-
-      <div className="mt-auto border-t border-line p-3 text-[11px] leading-relaxed text-faint">
-        A completed test is not necessarily a currently valid test.
-      </div>
     </aside>
   );
 }
 
 export type Connection = "connecting" | "synced" | "error";
 
-export function ProjectHeader({
+export function TopBar({
   state,
   connection,
   robotName,
+  section,
+  onSection,
+  navCollapsed,
+  onToggleNav,
   engineers,
   actingEngineerId,
   onActingEngineer,
-  section,
-  onSection,
+  simActive,
+  onExitSimulation,
 }: {
   state: ProjectState | null;
   connection: Connection;
   robotName: string;
+  section: Section;
+  onSection: (s: Section) => void;
+  navCollapsed: boolean;
+  onToggleNav: () => void;
   engineers: Engineer[];
   actingEngineerId: string;
   onActingEngineer: (id: string) => void;
-  section: Section;
-  onSection: (s: Section) => void;
+  simActive: boolean;
+  onExitSimulation: () => void;
 }) {
   const acting = engineers.find((e) => e.id === actingEngineerId);
   const conn = {
-    connecting: { label: "Connecting", detail: "", color: "var(--color-idle)" },
-    synced: { label: "Engine", detail: "synced", color: "var(--color-ok)" },
-    error: { label: "Engine", detail: "unreachable", color: "var(--color-bad)" },
+    connecting: { label: "Connecting", color: "var(--color-idle)" },
+    synced: { label: "Synced", color: "var(--color-ok)" },
+    error: { label: "Engine unreachable", color: "var(--color-bad)" },
   }[connection];
+  const sectionLabel = NAV.find((n) => n.id === section)?.label;
 
   return (
-    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-3 border-b border-line bg-panel/95 px-3 backdrop-blur lg:px-5">
+    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-bg/95 px-3 backdrop-blur lg:static">
+      <span className="hidden lg:block">
+        <IconButton label={navCollapsed ? "Expand navigation" : "Collapse navigation"} onClick={onToggleNav}>
+          {navCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+        </IconButton>
+      </span>
       <span className="lg:hidden">
         <PhyloMark />
       </span>
-      <div className="flex min-w-0 items-center gap-2 text-[13px]">
-        <span className="hidden text-muted sm:inline">Robots</span>
-        <span className="hidden text-faint sm:inline">/</span>
-        <span className="hidden truncate font-medium sm:inline">{robotName}</span>
-        {state && (
-          <span className="rounded-[5px] border border-line bg-raised px-1.5 py-px font-mono text-[11.5px] whitespace-nowrap" title="Engineering revision">
-            rev {state.revision}
-          </span>
-        )}
-        {state && <span className="hidden font-mono text-[11.5px] text-faint md:inline">state v{state.stateVersion}</span>}
-      </div>
+
+      <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+        <span className="hidden truncate text-muted sm:inline">{robotName}</span>
+        <span className="hidden text-faint sm:inline" aria-hidden>
+          /
+        </span>
+        <span className="truncate font-medium">{sectionLabel}</span>
+      </nav>
+
+      {state && (
+        <span className="flex items-center gap-1.5 rounded-[5px] border border-line bg-panel px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap" title="Current engineering revision">
+          <GitCommitHorizontal size={12} className="text-faint" />r{state.revision}
+        </span>
+      )}
+
+      {simActive && (
+        <span className="phylo-enter flex items-center gap-1.5 rounded-[5px] border border-dashed border-sim/50 bg-sim/[0.08] py-0.5 pr-0.5 pl-2 text-[11.5px] text-sim">
+          <span className="hidden sm:inline">What-if preview</span>
+          <span className="sm:hidden">What-if</span>
+          <button type="button" onClick={onExitSimulation} className="grid h-5 w-5 place-items-center rounded-[4px] hover:bg-sim/15" aria-label="Exit simulation" title="Exit simulation">
+            <X size={12} />
+          </button>
+        </span>
+      )}
 
       <div className="ml-auto flex items-center gap-2">
-        <span className="hidden items-center gap-1.5 rounded-[6px] border border-line px-2 py-1 text-[11.5px] sm:flex">
-          <span className="relative flex h-2 w-2">
-            {connection === "synced" && <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-40" style={{ background: conn.color }} />}
-            <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: conn.color }} />
-          </span>
-          <span className="text-muted">{conn.label}</span>
-          {conn.detail && <span className="text-fg">{conn.detail}</span>}
-        </span>
-
-        <nav className="flex gap-px lg:hidden">
-          {NAV.filter((n) => ["overview", "commits", "tests", "simulate", "activity"].includes(n.id)).map(({ id, Icon, label }) => (
-            <button key={id} title={label} onClick={() => onSection(id)} className={`grid h-7 w-7 place-items-center rounded-[5px] ${section === id ? "bg-hover text-fg" : "text-muted"}`}>
+        <nav aria-label="Sections" className="flex gap-0.5 lg:hidden">
+          {NAV.map(({ id, Icon, label }) => (
+            <button
+              key={id}
+              type="button"
+              title={label}
+              aria-label={label}
+              aria-current={section === id ? "page" : undefined}
+              onClick={() => onSection(id)}
+              className={`grid h-7 w-7 place-items-center rounded-[5px] ${section === id ? "bg-hover text-fg" : "text-muted"}`}
+            >
               <Icon size={14} />
             </button>
           ))}
         </nav>
+
+        <span className="hidden items-center gap-1.5 text-[11.5px] text-muted sm:flex" role="status" title={state ? `State version ${state.stateVersion}` : undefined}>
+          <span className="relative flex h-1.5 w-1.5">
+            {connection === "synced" && <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-40 [animation-duration:2.4s]" style={{ background: conn.color }} />}
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full" style={{ background: conn.color }} />
+          </span>
+          {conn.label}
+          {state && connection === "synced" && <span className="hidden font-mono text-[10.5px] text-faint md:inline">v{state.stateVersion}</span>}
+        </span>
+
+        <span className="hidden h-5 w-px bg-line sm:block" aria-hidden />
 
         <label className="flex items-center gap-2 text-[11.5px] text-muted">
           <span className="hidden xl:inline">Acting as</span>
@@ -189,7 +224,8 @@ export function ProjectHeader({
             value={actingEngineerId}
             onChange={(e) => onActingEngineer(e.target.value)}
             disabled={engineers.length === 0}
-            className="h-7 max-w-[140px] rounded-[5px] border border-line bg-raised px-1.5 text-[12px] text-fg"
+            aria-label="Acting engineer"
+            className="h-7 max-w-[150px] rounded-[5px] border border-line bg-panel px-1.5 text-[12px] text-fg hover:bg-raised"
           >
             {engineers.length === 0 && <option value="">No engineers</option>}
             {engineers.map((e) => (
@@ -204,7 +240,7 @@ export function ProjectHeader({
   );
 }
 
-export function MetricsStrip({
+export function StatusStrip({
   state,
   index,
   metrics,
@@ -217,103 +253,88 @@ export function MetricsStrip({
   metrics: DashboardMetrics;
   conflicts: number;
   now: number;
-  onOpen: (s: Section) => void;
+  onOpen: (f: TestFilter) => void;
 }) {
-  const { total, valid, stale, failed, pending, validityPercent, activeRuns } = metrics;
-  const seg = (n: number, color: string) => (n > 0 ? <span style={{ flexGrow: n, background: color }} /> : null);
+  const { total, valid, stale, failed, pending, validityPercent, activeRuns, latestCommit } = metrics;
+  const seg = (n: number, color: string, label: string) =>
+    n > 0 ? <span title={`${n} ${label}`} style={{ flexGrow: n, background: color }} /> : null;
 
   const staleTests = state.tests.filter((t) => t.status === "stale");
   const cause = staleTests.length ? invalidatingCommit(state, staleTests[0].id) : null;
   const causeChange = cause?.changes[0];
-  const failedTests = state.tests.filter((t) => t.status === "failed");
   const running = state.testRuns.filter((r) => r.status === "running");
   const longest = running.reduce((m, r) => Math.max(m, now - Date.parse(r.startedAt)), 0);
-  const lastFailures = state.testRuns.filter((r) => r.status === "failed" && failedTests.some((t) => t.id === r.testId) && r.completedAt);
-  const oldestFail = lastFailures.reduce<string | null>((m, r) => (!m || r.completedAt! < m ? r.completedAt! : m), null);
 
   return (
-    <div className="grid shrink-0 grid-cols-2 border-b border-line bg-panel xl:grid-cols-4">
-      <Metric label="Verification validity" onClick={() => onOpen("tests")}>
-        <div className="flex items-baseline gap-2">
-          <span className="text-[26px] leading-none font-semibold tabular-nums">{validityPercent}%</span>
-          <span className="text-[12px] text-muted">
-            {valid} of {total} valid
+    <div className="flex h-10 shrink-0 items-stretch overflow-x-auto border-b border-line bg-panel text-[12px] [scrollbar-width:none]">
+      <StripItem onClick={() => onOpen("all")} label="Verification validity">
+        <span className="flex h-1 w-24 gap-px overflow-hidden rounded-full bg-line xl:w-32" aria-hidden>
+          {seg(valid, "var(--color-ok)", "valid")}
+          {seg(stale, "var(--color-warn)", "stale")}
+          {seg(failed, "var(--color-bad)", "failed")}
+          {seg(pending, "var(--color-idle)", "not verified")}
+        </span>
+        <span className="font-mono text-[12px] font-medium text-fg tabular-nums">{validityPercent}%</span>
+        <span className="text-faint">
+          {valid}/{total} valid
+        </span>
+      </StripItem>
+
+      <StripItem onClick={() => onOpen("stale")} label="Stale tests">
+        <Count n={stale} color="var(--color-warn)" />
+        <span className="text-muted">Stale</span>
+        {cause && causeChange && (
+          <span className="hidden truncate text-faint 2xl:inline">
+            after {nodeName(index, causeChange.componentId)} v{cause.afterVersions[causeChange.componentId] ?? ""} · r{cause.revision}
+          </span>
+        )}
+      </StripItem>
+
+      <StripItem onClick={() => onOpen("failed")} label="Failed tests">
+        <Count n={failed} color="var(--color-bad)" />
+        <span className="text-muted">Failed</span>
+      </StripItem>
+
+      <StripItem onClick={() => onOpen("all")} label="Verification conflicts">
+        {conflicts > 0 ? <AlertTriangle size={12} className="text-bad" /> : null}
+        <Count n={conflicts} color="var(--color-bad)" />
+        <span className="text-muted">{conflicts === 1 ? "Conflict" : "Conflicts"}</span>
+      </StripItem>
+
+      <StripItem onClick={() => onOpen("running")} label="Active test runs">
+        <Count n={activeRuns} color="var(--color-run)" />
+        <span className="text-muted">Running</span>
+        {running.length > 0 && <span className="hidden font-mono text-[11px] text-faint xl:inline">longest {formatElapsed(longest)}</span>}
+      </StripItem>
+
+      {latestCommit && (
+        <div className="ml-auto hidden min-w-0 items-center gap-2 px-4 text-faint xl:flex">
+          <span className="truncate">
+            Last change {timeAgo(latestCommit.timestamp, now)} by <span className="text-muted">{latestCommit.author.name}</span>
           </span>
         </div>
-        <div className="mt-3 flex h-1 gap-px overflow-hidden rounded-full bg-line">
-          {seg(valid, "var(--color-ok)")}
-          {seg(stale, "var(--color-warn)")}
-          {seg(failed, "var(--color-bad)")}
-          {seg(pending, "var(--color-idle)")}
-        </div>
-      </Metric>
-
-      <Metric label="Stale tests" onClick={() => onOpen("tests")}>
-        <Big n={stale} color="var(--color-warn)">
-          of {total}
-          {cause && causeChange ? ` · after ${nodeName(index, causeChange.componentId).toLowerCase()} v${cause.afterVersions[causeChange.componentId] ?? ""}` : ""}
-        </Big>
-        <Sub>
-          {cause ? (
-            <>
-              Invalidated {timeAgo(cause.timestamp, now)} by {cause.author.name.split(" ")[0]}
-              {commitSource(cause) === "voice" ? " · voice commit" : ""}
-            </>
-          ) : (
-            "Nothing needs retesting"
-          )}
-        </Sub>
-      </Metric>
-
-      <Metric label="Failed tests" onClick={() => onOpen("tests")}>
-        <Big n={failed} color="var(--color-bad)">
-          {failedTests.length ? failedTests.slice(0, 2).map((t) => t.name.toLowerCase()).join(", ") : "none"}
-        </Big>
-        <Sub>{oldestFail ? `Oldest open ${timeAgo(oldestFail, now).replace(" ago", "")}` : "No open failures"}</Sub>
-      </Metric>
-
-      <Metric label="Active test runs" onClick={() => onOpen("tests")}>
-        <Big n={activeRuns} color="var(--color-run)">
-          {conflicts > 0 ? (
-            <span className="inline-flex items-center gap-1 text-warn">
-              <AlertTriangle size={12} /> {conflicts} conflict{conflicts > 1 ? "s" : ""}
-            </span>
-          ) : (
-            "in progress"
-          )}
-        </Big>
-        <Sub>{running.length ? `Longest running ${formatDuration(longest)}` : "No tests running"}</Sub>
-      </Metric>
+      )}
     </div>
   );
 }
 
-function formatDuration(ms: number) {
-  const s = Math.max(0, Math.round(ms / 1000));
-  const m = Math.floor(s / 60);
-  return `${m}m ${String(s % 60).padStart(2, "0")}s`;
-}
-
-function Metric({ label, children, onClick }: { label: string; children: ReactNode; onClick?: () => void }) {
+function StripItem({ label, children, onClick }: { label: string; children: ReactNode; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="flex min-w-0 flex-col border-r border-b border-line px-5 py-3.5 text-left transition-colors last:border-r-0 hover:bg-raised/50 xl:border-b-0">
-      <span className="mb-2 text-[12px] text-muted">{label}</span>
+    <button
+      type="button"
+      onClick={onClick}
+      title={`${label} · open verification`}
+      className="flex shrink-0 items-center gap-2 border-r border-line px-4 whitespace-nowrap transition-colors first:pl-4 hover:bg-raised/60"
+    >
       {children}
     </button>
   );
 }
 
-function Big({ n, color, children }: { n: number; color: string; children: ReactNode }) {
+function Count({ n, color }: { n: number; color: string }) {
   return (
-    <div className="flex min-w-0 items-baseline gap-2">
-      <span className="text-[26px] leading-none font-semibold tabular-nums" style={{ color: n > 0 ? color : undefined }}>
-        {n}
-      </span>
-      <span className="truncate text-[12px] text-muted">{children}</span>
-    </div>
+    <span className="font-mono text-[12px] font-medium tabular-nums" style={{ color: n > 0 ? color : "var(--color-faint)" }}>
+      {n}
+    </span>
   );
-}
-
-function Sub({ children }: { children: ReactNode }) {
-  return <span className="mt-2.5 truncate text-[11.5px] text-faint">{children}</span>;
 }
