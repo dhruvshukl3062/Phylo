@@ -5,6 +5,7 @@ import { startTest } from "../src/engine";
 import { ingest } from "../src/lib/api";
 import { getStore, resetMemoryStore } from "../src/lib/store";
 import * as ingestRuns from "../src/app/api/ingest/test-runs/route";
+import * as draftsRoute from "../src/app/api/drafts/route";
 import * as ingestTelemetry from "../src/app/api/ingest/telemetry/route";
 import * as stateRoute from "../src/app/api/state/route";
 import * as commits from "../src/app/api/commits/route";
@@ -177,5 +178,38 @@ describe("ingestion API", () => {
     const state = await getState();
     expect(state.stateVersion).toBe(2);
     expect(state.testRuns.map((r) => r.id)).toEqual(["run-2"]);
+  });
+});
+
+describe("pending telemetry drafts over HTTP", () => {
+  const pending = async () => {
+    process.env.PHYLO_INGEST_TOKEN = "rig-token";
+    const res = await post(ingestTelemetry.POST, { deviceId: "motor-controller", firmwareVersion: "1.3" }, { authorization: "Bearer rig-token" });
+    return (await res.json()).draft as { id: string; transcript: string };
+  };
+
+  it("confirms through POST /api/commits and invalidates the right tests", async () => {
+    const draft = await pending();
+    const res = await post(commits.POST, {
+      engineerId: "engineer-sam", message: "Updated firmware on motor controller", source: "firmware", draftId: draft.id, transcript: draft.transcript,
+      changes: [{ componentId: "motor-controller", action: "firmware" }], expectedStateVersion: 1,
+    });
+    expect(res.status).toBe(201);
+    const state = await getState();
+    expect(state.pendingDrafts).toEqual([]);
+    expect(state.commits[0]).toMatchObject({ source: "firmware", revision: 1 });
+    expect(state.components.find((c) => c.id === "motor-controller")).toMatchObject({ firmwareVersion: "1.3", version: 2 });
+    expect(state.tests.filter((t) => t.status === "stale").map((t) => t.name).sort()).toEqual(["Drivetrain calibration", "Motor controller check", "Navigation localization"]);
+  });
+
+  it("dismisses through POST /api/drafts without a commit", async () => {
+    const draft = await pending();
+    expect((await post(draftsRoute.POST, { action: "dismiss", draftId: draft.id, engineerId: "engineer-sam", expectedStateVersion: 0 })).status).toBe(409);
+    expect((await post(draftsRoute.POST, { action: "dismiss", draftId: "nope", engineerId: "engineer-sam", expectedStateVersion: 1 })).status).toBe(422);
+    const res = await post(draftsRoute.POST, { action: "dismiss", draftId: draft.id, engineerId: "engineer-sam", expectedStateVersion: 1 });
+    expect(res.status).toBe(200);
+    const state = await getState();
+    expect(state).toMatchObject({ pendingDrafts: [], commits: [], revision: 0 });
+    expect(state.tests.every((t) => t.status === "valid")).toBe(true);
   });
 });

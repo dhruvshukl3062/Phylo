@@ -7,6 +7,8 @@ import type {
   CommitResponse,
   CompleteTestRequest,
   ComponentChange,
+  DismissDraftRequest,
+  DismissDraftResponse,
   ProjectState,
   SimulationResponse,
   SimulationResult,
@@ -24,6 +26,8 @@ export interface UseProjectStateResult {
   simulateChanges(changes: ComponentChange[]): Promise<SimulationResult>;
   startTest(request: Omit<StartTestRequest, "action" | "expectedStateVersion">): Promise<TestResponse>;
   completeTest(request: Omit<CompleteTestRequest, "action" | "expectedStateVersion">): Promise<TestResponse>;
+  /** Dismiss a pending telemetry draft. Absent for local projects, which receive no telemetry. */
+  dismissDraft?(request: Omit<DismissDraftRequest, "action" | "expectedStateVersion">): Promise<DismissDraftResponse>;
 }
 
 /** Rejection value of every hook operation. `status` is the HTTP status (0 = network failure). */
@@ -138,6 +142,11 @@ export function useProjectState(): UseProjectStateResult {
       mutate<TestResponse>("/api/tests", { ...req, action: "complete" }),
     [mutate],
   );
+  const dismissDraft = useCallback(
+    (req: Omit<DismissDraftRequest, "action" | "expectedStateVersion">) =>
+      mutate<DismissDraftResponse>("/api/drafts", { ...req, action: "dismiss" }),
+    [mutate],
+  );
   const simulateChanges = useCallback(
     (changes: ComponentChange[]) =>
       run(() => request<SimulationResponse>("/api/simulate", { changes }).then((r) => r.simulation)),
@@ -165,5 +174,5 @@ export function useProjectState(): UseProjectStateResult {
     return () => clearInterval(timer);
   }, [refresh, fetchState]);
 
-  return { state, loading, error, refresh, commitChanges, simulateChanges, startTest, completeTest };
+  return { state, loading, error, refresh, commitChanges, simulateChanges, startTest, completeTest, dismissDraft };
 }

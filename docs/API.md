@@ -9,6 +9,7 @@ Requests and responses use JSON. The shared models and payloads are exported fro
 | `POST /api/commits/draft` | `DraftRequest` · `{ text, selectedComponentId?, engineerId, source? }` | `DraftResponse` · `{ draft: CommitDraft }` |
 | `POST /api/ingest/test-runs` | `{ action: "start", test, engineerId }` or `{ action: "report", runId, result }` | `TestResponse` · `{ state, run }` |
 | `POST /api/ingest/telemetry` | `TelemetryReport` · `{ deviceId, firmwareVersion?, serial? }` | `TelemetryResponse` · `{ state, outcome, draft }` |
+| `POST /api/drafts` | `DismissDraftRequest` · `{ action: "dismiss", draftId, engineerId, expectedStateVersion }` | `DismissDraftResponse` · `{ state, draft }` |
 | `POST /api/simulate` | `SimulateRequest` · `{ changes: ComponentChange[] }` | `SimulationResponse` · `{ simulation: SimulationResult }` |
 | `POST /api/tests` | `TestRequest` · `StartTestRequest` or `CompleteTestRequest` | `TestResponse` · `{ state: ProjectState, run: TestRun }` |
 
@@ -75,3 +76,5 @@ Telemetry `outcome` is one of:
 - `resolved`: the device matches the record again, so its pending draft is withdrawn.
 
 A changed serial number is drafted as a part replacement; a changed firmware version as a firmware change.
+
+An engineer resolves a pending draft in the dashboard. Confirming is `POST /api/commits` with `draftId`: the engine applies the commit, records the reported firmware or serial on the component and removes the draft in one write. Dismissing is `POST /api/drafts`. It removes the draft without a commit and leaves the record as it was, so the same report raises the draft again.

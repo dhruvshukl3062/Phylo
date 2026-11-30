@@ -39,6 +39,7 @@ export function ConfirmCard({
   onConfirm,
   onCancel,
   cancelLabel = "Cancel",
+  onLater,
 }: {
   draft: CommitDraft;
   state: ProjectState;
@@ -51,6 +52,8 @@ export function ConfirmCard({
   onConfirm: (confirmed: ConfirmedDraft) => void;
   onCancel: () => void;
   cancelLabel?: string;
+  /** Hide the card for now without resolving the draft. Offered for drafts other people also see. */
+  onLater?: () => void;
 }) {
   const [componentId, setComponentId] = useState(draft.componentId ?? "");
   const [changeType, setChangeType] = useState<ChangeType>(draft.changeType);
@@ -95,11 +98,22 @@ export function ConfirmCard({
 
   useEffect(() => () => preview.current(null), []);
 
+  // Escape puts the card away. For a shared telemetry draft that means "later", never a silent dismissal.
+  const escape = onLater ?? onCancel;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && escape();
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onCancel]);
+  }, [escape]);
+
+  const detected = draft.detected;
+  // The headline states what the device reported, not that anything was verified.
+  const reported = detected && component
+    ? [
+        detected.firmware && `firmware ${detected.firmware.from} → ${detected.firmware.to}`,
+        detected.serial && `serial ${detected.serial.from} → ${detected.serial.to}`,
+      ].filter(Boolean).join(", ")
+    : "";
 
   const categories = useMemo(() => [...new Set(state.components.map((c) => c.category))], [state.components]);
   const SourceIcon = draft.source === "voice" ? Mic : draft.source === "firmware" || draft.source === "rig" ? Cpu : Keyboard;
@@ -115,8 +129,10 @@ export function ConfirmCard({
     >
       <header className="flex items-center gap-2 border-b border-line px-3 py-2">
         <SourceIcon size={13} className="shrink-0 text-voice" aria-hidden />
-        <h3 className="min-w-0 flex-1 truncate text-[13px] font-medium">{message}</h3>
-        <span className="shrink-0 rounded-[4px] border border-dashed border-sim/50 px-1.5 py-px font-mono text-[10px] tracking-wider text-sim uppercase">Draft</span>
+        <h3 className="min-w-0 flex-1 truncate text-[13px] font-medium">{reported ? `${component?.name} ${reported} reported. Confirm?` : message}</h3>
+        <span className="shrink-0 rounded-[4px] border border-dashed border-sim/50 px-1.5 py-px font-mono text-[10px] tracking-wider text-sim uppercase">
+          {detected ? "Pending" : "Draft"}
+        </span>
       </header>
 
       <div className="flex flex-col gap-2.5 px-3 py-2.5">
@@ -127,7 +143,14 @@ export function ConfirmCard({
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
           <label className="flex min-w-0 flex-col gap-1 text-[11px] text-faint">
             Component
-            <select value={componentId} onChange={(e) => setComponentId(e.target.value)} aria-label="Component" className={`${select} ${componentId ? "" : "border-warn/60"}`}>
+            <select
+              value={componentId}
+              onChange={(e) => setComponentId(e.target.value)}
+              aria-label="Component"
+              // A telemetry draft belongs to the device that reported it.
+              disabled={!!detected}
+              className={`${select} ${componentId ? "" : "border-warn/60"} disabled:opacity-70`}
+            >
               <option value="">Choose a component…</option>
               {categories.map((category) => (
                 <optgroup key={category} label={category}>
@@ -198,7 +221,12 @@ export function ConfirmCard({
 
       <footer className="flex items-center gap-2 border-t border-line px-3 py-2">
         <p className="min-w-0 flex-1 truncate text-[11.5px] text-faint">Nothing is recorded until you confirm{actingName ? ` · as ${actingName}` : ""}</p>
-        <Button variant="ghost" onClick={onCancel}>
+        {onLater && (
+          <Button variant="ghost" onClick={onLater}>
+            Later
+          </Button>
+        )}
+        <Button variant="ghost" disabled={busy} onClick={onCancel}>
           {cancelLabel}
         </Button>
         <Button

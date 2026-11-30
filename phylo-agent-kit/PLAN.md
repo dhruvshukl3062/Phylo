@@ -138,7 +138,7 @@ in the tasks below.
   during the demo produces the T5 state with no UI clicks. The README documents the
   curl equivalents.
 
-- [ ] **T7 · Firmware change auto-detect**
+- [x] **T7 · Firmware change auto-detect**
   When telemetry reports a firmware version or serial that differs from the recorded
   one, persist a pending draft with source `firmware` and show it to everyone as a card
   ("Motor controller firmware 1.2 → 1.3 reported. Confirm?"). First report is a

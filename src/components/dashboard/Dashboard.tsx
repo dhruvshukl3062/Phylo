@@ -12,7 +12,7 @@ import { CaptureBar } from "./CaptureBar";
 import { ConfirmCard, type ConfirmedDraft } from "./ConfirmCard";
 import { useDashboardState } from "./dataSource";
 import { useArrivals, useNow, useStoredState } from "./hooks";
-import { computeMetrics, indexState, sortCommitsDesc, timeAgo, verificationConflicts } from "./lib";
+import { computeMetrics, indexState, plural, sortCommitsDesc, timeAgo, verificationConflicts } from "./lib";
 import { NodeInspector } from "./NodeInspector";
 import type { Connection, Section, TestFilter } from "./Shell";
 import { PhyloMark, Sidebar, StatusStrip, TopBar } from "./Shell";
@@ -67,6 +67,7 @@ export function DashboardWorkspace({
   const [drafting, setDrafting] = useState(false);
   const [draftPreview, setDraftPreview] = useState<string[] | null>(null);
   const [captureReset, setCaptureReset] = useState(0);
+  const [laterDraftId, setLaterDraftId] = useState<string | null>(null);
 
   useEffect(() => {
     if (state || loading) return;
@@ -109,9 +110,13 @@ export function DashboardWorkspace({
   const explicitCommit = selectedCommitId ? state?.commits.find((c) => c.id === selectedCommitId) : undefined;
   const simActive = simSelection.componentIds.length > 0;
 
+  // Telemetry drafts live in project state, so every engineer sees the same pending card.
+  const pendingDraft = state?.pendingDrafts?.[0] ?? null;
+  const reviewDraft = draft ?? (pendingDraft && pendingDraft.id !== laterDraftId ? pendingDraft : null);
+
   // Highlight priority: hypothetical preview, then a chosen commit, then live propagation, then a system filter.
   const highlight = useMemo((): { ids: string[]; label: string; tone: "sim" | "commit" | "live" | "system" | null } => {
-    if (draft && draftPreview) return { ids: draftPreview, label: "Draft impact", tone: "sim" };
+    if (reviewDraft && draftPreview) return { ids: draftPreview, label: "Draft impact", tone: "sim" };
     if (simSelection.componentIds.length)
       return {
         ids: [...new Set([...simSelection.componentIds, ...(simResult?.affectedComponentIds ?? []), ...(simResult?.affectedTestIds ?? [])])],
@@ -122,7 +127,7 @@ export function DashboardWorkspace({
     if (propagation) return { ids: [...propagation.affectedComponentIds, ...propagation.affectedTestIds], label: "Change propagating", tone: "live" };
     if (category && state) return { ids: state.components.filter((c) => c.category === category).map((c) => c.id), label: category, tone: "system" };
     return { ids: [], label: "", tone: null };
-  }, [draft, draftPreview, simSelection, simResult, explicitCommit, propagation, category, state]);
+  }, [reviewDraft, draftPreview, simSelection, simResult, explicitCommit, propagation, category, state]);
 
   const act = useCallback(
     async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
@@ -180,24 +185,35 @@ export function DashboardWorkspace({
   }, []);
 
   const confirmDraft = useCallback(
-    async (confirmed: ConfirmedDraft) => {
-      if (!draft) return;
+    async (target: CommitDraft, confirmed: ConfirmedDraft) => {
       const committed = await act(() =>
         data.commitChanges({
           engineerId: actingId,
           message: confirmed.message,
           ...(confirmed.reason ? { reason: confirmed.reason } : {}),
-          source: draft.source,
-          transcript: draft.transcript,
+          source: target.source,
+          transcript: target.transcript,
+          ...(target.id ? { draftId: target.id } : {}),
           changes: [{ componentId: confirmed.componentId, action: confirmed.changeType, ...(confirmed.reason ? { description: confirmed.reason } : {}) }],
         }),
       );
       // A rejected commit keeps the card open so nothing the engineer entered is lost.
       if (!committed) return;
-      cancelDraft();
+      setDraftPreview(null);
+      if (target.id) return; // a telemetry draft leaves with the new state
+      setDraft(null);
       setCaptureReset((n) => n + 1);
     },
-    [act, actingId, cancelDraft, data, draft],
+    [act, actingId, data],
+  );
+
+  const dismissPending = useCallback(
+    (target: CommitDraft) => {
+      const dismiss = data.dismissDraft;
+      if (!target.id || !dismiss) return;
+      void act(() => dismiss({ draftId: target.id!, engineerId: actingId })).then(() => setDraftPreview(null));
+    },
+    [act, actingId, data],
   );
 
   const selectNode = useCallback((id: string) => setSelectedNodeId((c) => (c === id ? undefined : id)), []);
@@ -433,19 +449,31 @@ export function DashboardWorkspace({
               onClearSelected={() => setSelectedNodeId(undefined)}
               onSubmit={(text, source) => void draftChange(text, source)}
             >
-              {draft && (
+              {reviewDraft ? (
                 <ConfirmCard
-                  key={`${draft.transcript}:${draft.componentId}:${draft.parser}`}
-                  draft={draft}
+                  key={reviewDraft.id ?? `${reviewDraft.transcript}:${reviewDraft.componentId}:${reviewDraft.parser}`}
+                  draft={reviewDraft}
                   state={state}
                   index={index}
                   actingName={index.engineers.get(actingId)?.name.split(" ")[0]}
                   busy={busy}
                   simulate={data.simulateChanges}
                   onPreview={setDraftPreview}
-                  onConfirm={(confirmed) => void confirmDraft(confirmed)}
-                  onCancel={cancelDraft}
+                  onConfirm={(confirmed) => void confirmDraft(reviewDraft, confirmed)}
+                  onCancel={reviewDraft.id ? () => dismissPending(reviewDraft) : cancelDraft}
+                  cancelLabel={reviewDraft.id ? "Dismiss" : "Cancel"}
+                  onLater={reviewDraft.id ? () => setLaterDraftId(reviewDraft.id!) : undefined}
                 />
+              ) : (
+                pendingDraft && (
+                  <button
+                    type="button"
+                    onClick={() => setLaterDraftId(null)}
+                    className="flex h-7 items-center gap-1.5 rounded-[6px] border border-dashed border-sim/50 bg-raised px-2.5 text-[12px] text-sim shadow-[0_8px_24px_rgba(0,0,0,0.4)] hover:bg-hover"
+                  >
+                    {plural(state.pendingDrafts?.length ?? 0, "reported change")} waiting · Review
+                  </button>
+                )
               )}
             </CaptureBar>
           </>
