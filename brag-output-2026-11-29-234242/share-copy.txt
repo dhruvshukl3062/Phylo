@@ -1,0 +1,3 @@
+Your test passed. On hardware that changed halfway through.
+
+Phylo is version control for physical engineering. Say "I replaced the front left motor", confirm the draft, and the two tests downstream go stale. When the rig reports PASS on the old revision, Phylo flags it for retest.

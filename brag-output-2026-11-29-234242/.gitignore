@@ -1,0 +1,10 @@
+work/frames/
+work/encode/
+work/footage/
+work/footage-preview/
+work/probe/
+work/explore/
+work/stills/
+work/tools/node_modules/
+work/check-*.jpg
+work/*.log
