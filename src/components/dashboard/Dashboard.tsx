@@ -4,12 +4,15 @@ import { AlertTriangle, ChevronDown, ChevronUp, Maximize2, Minimize2, RefreshCw,
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { UseProjectStateResult } from "../../hooks/useProjectState";
-import type { ApiError, ComponentChange, EngineeringCommit, SimulationResult, TestResult } from "../../types";
+import type { ApiError, CommitDraft, ComponentChange, EngineeringCommit, SimulationResult, TestResult } from "../../types";
 import { ProjectMenu } from "../projects/ProjectMenu";
-import { ActivityFeed, PropagationBanner, VoiceBadge } from "./Activity";
+import { ActivityFeed, PropagationBanner, SourceBadge } from "./Activity";
+import { requestDraft } from "./capture";
+import { CaptureBar } from "./CaptureBar";
+import { ConfirmCard, type ConfirmedDraft } from "./ConfirmCard";
 import { useDashboardState } from "./dataSource";
 import { useArrivals, useNow, useStoredState } from "./hooks";
-import { commitSource, computeMetrics, indexState, sortCommitsDesc, timeAgo, verificationConflicts } from "./lib";
+import { computeMetrics, indexState, plural, sortCommitsDesc, timeAgo, verificationConflicts } from "./lib";
 import { NodeInspector } from "./NodeInspector";
 import type { Connection, Section, TestFilter } from "./Shell";
 import { PhyloMark, Sidebar, StatusStrip, TopBar } from "./Shell";
@@ -60,6 +63,11 @@ export function DashboardWorkspace({
   const [actionError, setActionError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reportedResults] = useState(() => new Map<string, TestResult>());
+  const [draft, setDraft] = useState<CommitDraft | null>(null);
+  const [drafting, setDrafting] = useState(false);
+  const [draftPreview, setDraftPreview] = useState<string[] | null>(null);
+  const [captureReset, setCaptureReset] = useState(0);
+  const [laterDraftIds, setLaterDraftIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (state || loading) return;
@@ -102,8 +110,13 @@ export function DashboardWorkspace({
   const explicitCommit = selectedCommitId ? state?.commits.find((c) => c.id === selectedCommitId) : undefined;
   const simActive = simSelection.componentIds.length > 0;
 
+  // Telemetry drafts live in project state, so every engineer sees the same pending card.
+  const pendingDrafts = state?.pendingDrafts ?? [];
+  const reviewDraft = draft ?? pendingDrafts.find((d) => !laterDraftIds.includes(d.id ?? "")) ?? null;
+
   // Highlight priority: hypothetical preview, then a chosen commit, then live propagation, then a system filter.
   const highlight = useMemo((): { ids: string[]; label: string; tone: "sim" | "commit" | "live" | "system" | null } => {
+    if (reviewDraft && draftPreview) return { ids: draftPreview, label: "Draft impact", tone: "sim" };
     if (simSelection.componentIds.length)
       return {
         ids: [...new Set([...simSelection.componentIds, ...(simResult?.affectedComponentIds ?? []), ...(simResult?.affectedTestIds ?? [])])],
@@ -114,7 +127,7 @@ export function DashboardWorkspace({
     if (propagation) return { ids: [...propagation.affectedComponentIds, ...propagation.affectedTestIds], label: "Change propagating", tone: "live" };
     if (category && state) return { ids: state.components.filter((c) => c.category === category).map((c) => c.id), label: category, tone: "system" };
     return { ids: [], label: "", tone: null };
-  }, [simSelection, simResult, explicitCommit, propagation, category, state]);
+  }, [reviewDraft, draftPreview, simSelection, simResult, explicitCommit, propagation, category, state]);
 
   const act = useCallback(
     async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
@@ -148,6 +161,59 @@ export function DashboardWorkspace({
       } else setSection("verification");
     },
     [section],
+  );
+
+  // Capture only ever produces a draft. Nothing is written until the engineer confirms it.
+  const draftChange = useCallback(
+    async (text: string, source: "voice" | "typed") => {
+      if (!state || !actingId) return;
+      setDrafting(true);
+      setActionError(null);
+      try {
+        const selectedComponentId = selectedNodeId && state.components.some((c) => c.id === selectedNodeId) ? selectedNodeId : undefined;
+        setDraft(await requestDraft({ text, selectedComponentId, engineerId: actingId, source }, state.components, { local: !!localProjectId }));
+      } finally {
+        setDrafting(false);
+      }
+    },
+    [state, actingId, selectedNodeId, localProjectId],
+  );
+
+  const cancelDraft = useCallback(() => {
+    setDraft(null);
+    setDraftPreview(null);
+  }, []);
+
+  const confirmDraft = useCallback(
+    async (target: CommitDraft, confirmed: ConfirmedDraft) => {
+      const committed = await act(() =>
+        data.commitChanges({
+          engineerId: actingId,
+          message: confirmed.message,
+          ...(confirmed.reason ? { reason: confirmed.reason } : {}),
+          source: target.source,
+          transcript: target.transcript,
+          ...(target.id ? { draftId: target.id } : {}),
+          changes: [{ componentId: confirmed.componentId, action: confirmed.changeType, ...(confirmed.reason ? { description: confirmed.reason } : {}) }],
+        }),
+      );
+      // A rejected commit keeps the card open so nothing the engineer entered is lost.
+      if (!committed) return;
+      setDraftPreview(null);
+      if (target.id) return; // a telemetry draft leaves with the new state
+      setDraft(null);
+      setCaptureReset((n) => n + 1);
+    },
+    [act, actingId, data],
+  );
+
+  const dismissPending = useCallback(
+    (target: CommitDraft) => {
+      const dismiss = data.dismissDraft;
+      if (!target.id || !dismiss) return;
+      void act(() => dismiss({ draftId: target.id!, engineerId: actingId })).then(() => setDraftPreview(null));
+    },
+    [act, actingId, data],
   );
 
   const selectNode = useCallback((id: string) => setSelectedNodeId((c) => (c === id ? undefined : id)), []);
@@ -276,7 +342,7 @@ export function DashboardWorkspace({
                       />
                       <div className="relative min-h-0 flex-1">
                         <div className={localProjectId ? "overflow-y-auto lg:absolute lg:inset-0" : "absolute inset-0 overflow-y-auto [&_[data-mode='3d']]:!min-h-[220px]"}>
-                          {renderModel ? renderModel({ state, selectedNodeId, onNodeSelect: selectNode, highlightedNodeIds: simActive ? highlight.ids : undefined }, explicitCommit) :
+                          {renderModel ? renderModel({ state, selectedNodeId, onNodeSelect: selectNode, highlightedNodeIds: highlight.tone === "sim" ? highlight.ids : undefined }, explicitCommit) :
                             <RobotModel state={state} highlightedNodeIds={highlight.ids} selectedNodeId={selectedNodeId} onNodeSelect={selectNode} />}
                         </div>
                       </div>
@@ -363,7 +429,7 @@ export function DashboardWorkspace({
                       canCommit={!!actingId}
                       busy={busy}
                       onCommit={async (changes: ComponentChange[], message: string) => {
-                        await act(() => data.commitChanges({ engineerId: actingId, message, changes, source: "dashboard" }));
+                        await act(() => data.commitChanges({ engineerId: actingId, message, changes, source: "manual" }));
                       }}
                     />
                   </aside>
@@ -373,6 +439,43 @@ export function DashboardWorkspace({
               {section === "commits" && <PageFrame>{activity("page")}</PageFrame>}
               {section === "verification" && <PageFrame wide>{verification}</PageFrame>}
             </main>
+
+            <CaptureBar
+              selected={selectedNodeId ? index.components.get(selectedNodeId) : undefined}
+              acting={index.engineers.get(actingId)}
+              drafting={drafting}
+              disabled={!actingId}
+              resetSignal={captureReset}
+              onClearSelected={() => setSelectedNodeId(undefined)}
+              onSubmit={(text, source) => void draftChange(text, source)}
+            >
+              {reviewDraft ? (
+                <ConfirmCard
+                  key={reviewDraft.id ?? `${reviewDraft.transcript}:${reviewDraft.componentId}:${reviewDraft.parser}`}
+                  draft={reviewDraft}
+                  state={state}
+                  index={index}
+                  actingName={index.engineers.get(actingId)?.name.split(" ")[0]}
+                  busy={busy}
+                  simulate={data.simulateChanges}
+                  onPreview={setDraftPreview}
+                  onConfirm={(confirmed) => void confirmDraft(reviewDraft, confirmed)}
+                  onCancel={reviewDraft.id ? () => dismissPending(reviewDraft) : cancelDraft}
+                  cancelLabel={reviewDraft.id ? "Dismiss" : "Cancel"}
+                  onLater={reviewDraft.id ? () => setLaterDraftIds((ids) => [...ids, reviewDraft.id!]) : undefined}
+                />
+              ) : (
+                pendingDrafts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setLaterDraftIds([])}
+                    className="flex h-7 items-center gap-1.5 rounded-[6px] border border-dashed border-sim/50 bg-raised px-2.5 text-[12px] text-sim shadow-[0_8px_24px_rgba(0,0,0,0.4)] hover:bg-hover"
+                  >
+                    {plural(pendingDrafts.length, "reported change")} waiting · Review
+                  </button>
+                )
+              )}
+            </CaptureBar>
           </>
         )}
       </div>
@@ -457,7 +560,7 @@ function DockBar({
           <span className="shrink-0 font-medium">{latest.author.name}</span>
           <span className="min-w-0 truncate text-muted">{latest.message}</span>
           <Mono className="shrink-0 text-faint">r{latest.revision}</Mono>
-          {commitSource(latest) === "voice" && <VoiceBadge />}
+          <SourceBadge commit={latest} />
           <span className="shrink-0 font-mono text-[11px] text-faint">{timeAgo(latest.timestamp, now)}</span>
         </span>
       ) : (

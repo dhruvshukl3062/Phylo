@@ -10,8 +10,8 @@ Core principle: A completed test is not necessarily a currently valid test.
 
 ## Core Features
 
-- **VoiceOS integration:** Engineers verbally describe physical changes. VoiceOS invokes MCP tools to create structured engineering commits.
-- **Engineer attribution:** Commits are attributed to authenticated engineer identities. Only use voice-based identification if VoiceOS reliably supports it.
+- **In-app capture:** Engineers describe physical changes by voice or text inside Phylo. Phylo drafts a structured engineering commit, and the engineer confirms it before anything is written. Test rigs and device telemetry report through the ingestion API. The MCP server in `mcp/` remains an optional adapter over the same HTTP API.
+- **Engineer attribution:** Commits are attributed to authenticated engineer identities. Phylo does not identify engineers by voice.
 - **Engineering commits:** Store author, timestamp, modified components, reason, previous versions, new versions and affected tests.
 - **Dependency graph:** A directed graph connecting physical components, subsystems and verification tests.
 - **Automatic invalidation:** Use BFS or DFS to propagate component changes through downstream dependencies. Mark affected verification tests as stale without invalidating unrelated tests.
@@ -25,7 +25,7 @@ Core principle: A completed test is not necessarily a currently valid test.
 1. A robot begins with all verification tests valid.
 2. Engineer A starts drivetrain calibration.
 3. Engineer B verbally reports replacing the front-left motor.
-4. VoiceOS creates an attributed engineering commit.
+4. Phylo drafts an attributed engineering commit and Engineer B confirms it.
 5. The motor version increments and downstream verification tests become stale.
 6. The dependency graph animates the propagation.
 7. Engineer A reports passing calibration, but Phylo detects that relevant hardware changed during testing.
@@ -44,11 +44,11 @@ Core principle: A completed test is not necessarily a currently valid test.
 - Model Context Protocol SDK
 - Zod
 - Vitest
-- VoiceOS
+- Web Speech API
 
 ## Team Ownership
 
-1. VoiceOS/MCP: mcp/
+1. Capture/MCP: mcp/
 2. Engineering engine: src/engine/, src/data/robot.ts, tests/
 3. Visualization: src/components/visualization/, public/models/
 4. Backend: src/app/api/, src/lib/, src/hooks/, supabase/

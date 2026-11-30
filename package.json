@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@dagrejs/dagre": "^3.1.4",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@react-three/drei": "10.7.9",
@@ -16,6 +17,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
@@ -31,6 +33,10 @@
     "build": "next build --webpack",
     "start": "next start",
     "test": "vitest run",
-    "db:seed": "tsx --env-file-if-exists=.env.local supabase/seed.mts"
+    "db:seed": "tsx --env-file-if-exists=.env.local supabase/seed.mts",
+    "rig:calibrate": "tsx --env-file-if-exists=.env.local scripts/rig-sim.mts calibrate",
+    "rig:telemetry": "tsx --env-file-if-exists=.env.local scripts/rig-sim.mts telemetry",
+    "demo:reset": "tsx --env-file-if-exists=.env.local scripts/demo-reset.mts",
+    "e2e": "playwright test"
   }
 }

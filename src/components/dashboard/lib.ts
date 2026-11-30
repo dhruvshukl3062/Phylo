@@ -1,7 +1,9 @@
 // Pure display helpers for the dashboard. Nothing here decides verification
 // validity: statuses, versions and affected IDs always come from backend state.
 import { explainDependency, getReportedTestResult } from "../../engine";
+import { COMMIT_SOURCES } from "../../types";
 import type {
+  CommitSource,
   Component,
   ComponentVersions,
   DependencyPath,
@@ -152,14 +154,15 @@ export function latestRunByTest(runs: readonly TestRun[]): Map<string, TestRun> 
 }
 
 /**
- * Voice origin is shown only when the backend explicitly marks it. The shared
- * EngineeringCommit contract has no source field yet, so until it is added
- * this returns "unknown" and the UI never claims a commit came from voice.
+ * A capture source is shown only when the commit explicitly records one, so the UI
+ * never claims an origin it was not told. Commits stored before the source rename
+ * used "dashboard" for what is now "manual".
  */
-export type CommitSource = "voice" | "dashboard" | "unknown";
-export function commitSource(commit: EngineeringCommit): CommitSource {
-  const source = (commit as EngineeringCommit & { source?: unknown }).source;
-  return source === "voice" || source === "dashboard" ? source : "unknown";
+export type DisplaySource = CommitSource | "unknown";
+export function commitSource(commit: EngineeringCommit): DisplaySource {
+  const source: unknown = commit.source;
+  if (source === "dashboard") return "manual";
+  return (COMMIT_SOURCES as readonly unknown[]).includes(source) ? (source as CommitSource) : "unknown";
 }
 
 /**
@@ -215,6 +218,18 @@ export function verificationConflicts(state: ProjectState, index: NodeIndex): Ve
     out.push({ run, live: false, drift });
   }
   return out;
+}
+
+/**
+ * "Passed on r0 · hardware now r1" for a result reported against hardware that changed
+ * while the test ran. Null for any other run, and for runs recorded before revisions
+ * were stamped.
+ */
+export function supersededLabel(run: TestRun, currentRevision: number, sessionReports?: ReadonlyMap<string, TestResult>): string | null {
+  if (run.status !== "conflict" || run.startedRevision === undefined) return null;
+  const reported = reportedResult(run, sessionReports);
+  const verb = reported === "passed" ? "Passed" : reported === "failed" ? "Failed" : "Reported";
+  return `${verb} on r${run.startedRevision} · hardware now r${currentRevision}`;
 }
 
 export function formatElapsed(ms: number): string {

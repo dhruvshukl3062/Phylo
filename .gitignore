@@ -10,3 +10,9 @@ node_modules/
 *.tsbuildinfo
 
 .venv/
+
+.DS_Store
+.phylo-loop.log
+/.next-e2e/
+/test-results/
+/playwright-report/

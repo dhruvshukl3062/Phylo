@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from "react";
 
 import type { ProjectState, TestResult, TestRun, VerificationStatus, VerificationTest } from "../../types";
 import type { NodeIndex, VerificationConflict } from "./lib";
-import { formatMinutes, invalidatingCommit, latestRunByTest, nodeName, reportedResult, sortCommitsDesc, timeAgo, verificationConflicts, versionDrift } from "./lib";
+import { formatMinutes, invalidatingCommit, latestRunByTest, nodeName, reportedResult, sortCommitsDesc, supersededLabel, timeAgo, verificationConflicts, versionDrift } from "./lib";
 import type { TestFilter } from "./Shell";
 import { Avatar, Button, EmptyState, Mono, PanelHeader, SectionLabel, Segmented, StatusIcon, StatusPill, VersionChange, runStatusToDisplay } from "./ui";
 
@@ -135,6 +135,7 @@ function ConflictCard({
   const change = sortCommitsDesc(state.commits)
     .reverse()
     .find((c) => c.timestamp >= run.startedAt && drift.some((d) => c.changes.some((ch) => ch.componentId === d.componentId)));
+  const superseded = live ? null : supersededLabel(run, state.revision, reportedResults);
   const minutesIn = change ? Math.max(0, Math.round((Date.parse(change.timestamp) - Date.parse(run.startedAt)) / 60000)) : null;
 
   return (
@@ -142,7 +143,7 @@ function ConflictCard({
       <div className="flex items-center gap-2 px-3 py-2">
         <AlertTriangle size={13} className="shrink-0 text-bad" />
         <p className="min-w-0 truncate text-[12.5px]">
-          <span className="font-medium text-fg">Verification conflict</span>
+          <span className="font-medium text-fg">{superseded ?? "Verification conflict"}</span>
           <span className="text-muted"> · {test?.name ?? run.testId}</span>
         </p>
         <span className="ml-auto shrink-0 font-mono text-[11px] text-faint">
@@ -181,7 +182,7 @@ function ConflictCard({
         {minutesIn !== null ? ` ${minutesIn === 0 ? "under a minute" : `${minutesIn}m`} into the run` : " during the run"}
         {change ? ` (r${change.revision} by ${change.author.name.split(" ")[0]})` : ""}.{" "}
         {live ? "A pass now would only prove the captured configuration." : "The result is kept in history but does not validate the current configuration."}{" "}
-        <span className="text-fg">Re-run required.</span>
+        <span className="text-fg">Retest required.</span>
       </p>
     </div>
   );
@@ -232,7 +233,7 @@ function TestRow({
       ? "Hardware changed during this run"
       : `Started ${timeAgo(run.startedAt, now)}`
     : lastConflict
-      ? "Last result conflicted with current hardware"
+      ? `${supersededLabel(lastConflict, state.revision, reportedResults) ?? "Last result conflicted with current hardware"} · retest`
       : cause
         ? `Stale since r${cause.revision} · ${cause.author.name.split(" ")[0]}`
         : test.status === "failed"

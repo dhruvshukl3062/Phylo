@@ -26,7 +26,7 @@ The whole `ProjectState` lives in `state` (components, dependencies, tests, test
 
 ## 3. Engineer attribution (hackathon-grade, not production auth)
 
-- **With a token** (MCP/VoiceOS): the token resolves to an engineer. The body's `engineerId` must match it (`403 ENGINEER_MISMATCH`), and an unknown token gets `401 INVALID_CREDENTIALS`. The MCP server holds the token(s) for the engineer(s) it speaks for. There is no voice or biometric identification.
+- **With a token** (MCP or scripts): the token resolves to an engineer. The body's `engineerId` must match it (`403 ENGINEER_MISMATCH`), and an unknown token gets `401 INVALID_CREDENTIALS`. The MCP server holds the token(s) for the engineer(s) it speaks for. There is no voice or biometric identification.
 - **Without a token:** the request is rejected with `401 UNAUTHENTICATED`, unless `PHYLO_DEMO_ENGINEER_SWITCHING=true`. In that case the dashboard's engineer picker is trusted. This is a labelled demo feature.
 - In both cases the engineer must exist in `state.engineers` (`403 UNKNOWN_ENGINEER`).
 

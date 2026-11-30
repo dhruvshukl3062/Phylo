@@ -1,0 +1,8 @@
+{
+  "command": "npm run rig:calibrate -- --wait 20",
+  "lines": [
+    "started \"Drivetrain calibration\" as engineer-priya on r0 (run run_608f8bbb-884e-411c-856d-0c4a2e3026b4)",
+    "running for 20s…",
+    "reported PASSED, but front-left-motor changed during the run: passed on r0, hardware now r1. Retest required."
+  ]
+}

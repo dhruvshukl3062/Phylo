@@ -69,6 +69,9 @@ describe("dashboard display helpers on the shared seed", () => {
     const { commit } = withMotorSwap();
     expect(commitSource(commit)).toBe("unknown");
     expect(commitSource({ ...commit, source: "voice" } as EngineeringCommit)).toBe("voice");
+    expect(commitSource({ ...commit, source: "firmware" } as EngineeringCommit)).toBe("firmware");
+    // Commits stored before the rename keep working.
+    expect(commitSource({ ...commit, source: "dashboard" } as unknown as EngineeringCommit)).toBe("manual");
   });
 
   it("keeps the latest run per test", () => {

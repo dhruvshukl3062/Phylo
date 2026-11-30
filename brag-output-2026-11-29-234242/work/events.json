@@ -1,0 +1,118 @@
+{
+  "fps": 30,
+  "duration": 27,
+  "frames": 810,
+  "coverFrame": 720,
+  "beat": 0.5,
+  "cuts": {
+    "hook": [
+      0,
+      3
+    ],
+    "running": [
+      3,
+      5.5
+    ],
+    "twin": [
+      5.5,
+      7
+    ],
+    "voice": [
+      7,
+      11.5
+    ],
+    "confirm": [
+      11.5,
+      13.5
+    ],
+    "strip": [
+      13.5,
+      15.5
+    ],
+    "graph": [
+      15.5,
+      18
+    ],
+    "caught": [
+      18,
+      25
+    ],
+    "outro": [
+      25,
+      27
+    ]
+  },
+  "start": {
+    "running": 4,
+    "twin": 66,
+    "voice": 17,
+    "confirm": 154,
+    "strip": 198,
+    "graph": 218,
+    "caught": 17
+  },
+  "events": {
+    "hookPass": 0,
+    "hookWrong": 1,
+    "running": 3,
+    "twinHover": 5.666666666666667,
+    "keydown": 6.9,
+    "words": [
+      {
+        "word": "I",
+        "t": 7.2
+      },
+      {
+        "word": "replaced",
+        "t": 7.366666666666666
+      },
+      {
+        "word": "the",
+        "t": 7.733333333333333
+      },
+      {
+        "word": "front",
+        "t": 7.9
+      },
+      {
+        "word": "left",
+        "t": 8.166666666666666
+      },
+      {
+        "word": "motor",
+        "t": 8.433333333333334
+      },
+      {
+        "word": "because",
+        "t": 8.866666666666667
+      },
+      {
+        "word": "the",
+        "t": 9.233333333333334
+      },
+      {
+        "word": "bearings",
+        "t": 9.4
+      },
+      {
+        "word": "were",
+        "t": 9.766666666666666
+      },
+      {
+        "word": "damaged",
+        "t": 9.966666666666667
+      }
+    ],
+    "keyup": 11.5,
+    "click": 13.366666666666667,
+    "stale": 14,
+    "graphStale": [
+      16,
+      16.333333333333332
+    ],
+    "rigPass": 18,
+    "flagged": 19,
+    "lockup": 23,
+    "outro": 25
+  }
+}

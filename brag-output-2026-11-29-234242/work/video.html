@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phylo — launch cut</title>
+<style>
+  @font-face { font-family: "Geist"; src: url("fonts/Geist-latin.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+  @font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-latin.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+
+  :root {
+    /* Phylo tokens, from src/app/globals.css */
+    --bg: #101113; --sidebar: #141517; --panel: #18191c; --raised: #202226; --line: #2b2d31;
+    --fg: #ededef; --muted: #a1a1aa; --faint: #71717a;
+    --accent: #7ca8f8; --ok: #4ade80; --warn: #f5b942; --bad: #f87171; --sim: #a78bfa;
+    --ink: #090a0c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; }
+  body { font-family: "Geist", system-ui, sans-serif; color: var(--fg); -webkit-font-smoothing: antialiased; font-feature-settings: "tnum"; }
+  #frame { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); }
+  #frame > * { position: absolute; }
+  .mono { font-family: "Geist Mono", ui-monospace, monospace; }
+
+  /* Stage: the recorded app under a moving camera */
+  #stage { inset: 0; overflow: hidden; background: var(--panel); }
+  #app { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; background: var(--bg); }
+  #app img { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; display: block; }
+  #cursor { position: absolute; left: 0; top: 0; width: 15px; height: 22px; transform-origin: 0 0; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.55)); }
+  .ripple { position: absolute; width: 0; height: 0; border-radius: 50%; border: 1.5px solid var(--accent); transform: translate(-50%, -50%); }
+  .ring { position: absolute; border-radius: 7px; pointer-events: none; }
+
+  #dim, #flash { inset: 0; }
+  #flash { background: #fff; }
+  .spot { left: 0; width: 1920px; background: rgba(9, 10, 12, .62); }
+  #band { left: 0; top: 770px; width: 1920px; height: 310px; background: linear-gradient(to bottom, rgba(9,10,12,0) 0%, rgba(9,10,12,.93) 44%, rgba(9,10,12,.985) 100%); }
+  #voiceScrim { left: 0; top: 0; width: 1920px; background: linear-gradient(to bottom, rgba(9,10,12,.95) 0%, rgba(9,10,12,.95) 90%, rgba(9,10,12,0) 100%); }
+
+  #caption { left: 0; width: 1920px; top: 922px; text-align: center; font-size: 70px; line-height: 1.1; font-weight: 600; letter-spacing: -.024em; white-space: nowrap; text-shadow: 0 2px 24px rgba(0,0,0,.6); }
+  #caption .line, #caption .first, #caption .grow { display: inline-block; }
+
+  /* Hook: the title card from the 10-second trial (brag-output/work/video.html), same type,
+     colours and placement */
+  #hook { inset: 0; background: #0a0b0d; color: #e6e8eb; font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-feature-settings: "cv11", "ss01", "tnum"; }
+  #hook .l1, #hook .l2 { position: absolute; left: 160px; white-space: nowrap; font-weight: 600; letter-spacing: -.02em; font-size: 104px; line-height: 1.05; }
+  #hook .l1 { top: 420px; }
+  #hook .l2 { top: 560px; color: #8b929c; }
+  #hook .l2 em { font-style: normal; color: #e6e8eb; }
+
+  /* Voice */
+  #key { left: 0; width: 1920px; top: 232px; display: flex; justify-content: center; align-items: center; gap: 24px; font-size: 32px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  #key .cap { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 15px; border: 1.5px solid #3a3d44; background: linear-gradient(#2a2c31, #1d1f23); font-size: 60px; line-height: 1; padding-top: 24px; letter-spacing: 0; color: var(--fg); }
+  #quote { left: 0; width: 1920px; top: 392px; text-align: center; font-size: 86px; line-height: 1.22; font-weight: 600; letter-spacing: -.028em; }
+  #quote span { display: inline-block; white-space: pre; }
+  #quote .q { color: var(--accent); }
+
+  /* The rig's terminal and Phylo's view of the same test, used for the setup and the payoff */
+  #term { left: 110px; top: 178px; width: 1700px; border-radius: 18px; border: 1.5px solid #34373d; background: rgba(12,13,15,.96); box-shadow: 0 30px 80px rgba(0,0,0,.6); overflow: hidden; }
+  #term .bar { display: flex; align-items: center; gap: 11px; height: 54px; padding: 0 22px; background: #1b1d21; border-bottom: 1px solid #2b2d31; font-size: 24px; color: var(--muted); }
+  #term .bar i { width: 15px; height: 15px; border-radius: 50%; background: #3a3d44; display: block; }
+  #term .bar span { margin-left: 14px; letter-spacing: .02em; }
+  #term .body { padding: 26px 36px 30px; font-size: 44px; line-height: 1.5; color: #d4d4d8; }
+  #term .line { white-space: pre; height: 66px; overflow: hidden; }
+  #term .clip { -webkit-mask-image: linear-gradient(to right, #000 86%, transparent 99%); }
+  #term .pass { color: #0b1a10; background: var(--ok); font-weight: 700; padding: 0 12px; border-radius: 7px; }
+  #term .block { display: inline-block; width: 24px; height: 46px; margin-left: 10px; vertical-align: -8px; background: #d4d4d8; }
+  #lens { overflow: hidden; border-radius: 18px; background: var(--panel); }
+  #lens img { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+  #lensRing { border-radius: 20px; border: 3px solid var(--bad); }
+  #lensTag { font-size: 28px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+
+  /* Logo lockup that joins the payoff shot */
+  #lockup { left: 0; width: 1920px; top: 54px; display: flex; justify-content: center; align-items: center; gap: 20px; font-size: 68px; font-weight: 650; letter-spacing: -.035em; line-height: 1; }
+  #lockup .what { margin-left: 8px; padding-left: 28px; border-left: 2px solid rgba(255,255,255,.2); font-size: 40px; font-weight: 500; letter-spacing: -.012em; color: #d4d4d8; }
+
+  /* Outro */
+  #outro { inset: 0; background: radial-gradient(1100px 640px at 50% 48%, #181a1e 0%, var(--ink) 72%); }
+  #outro .lock { position: absolute; left: 0; width: 1920px; top: 366px; display: flex; justify-content: center; align-items: center; gap: 40px; }
+  #outro .word { font-size: 214px; font-weight: 650; letter-spacing: -.045em; line-height: 1; }
+  #outro .tag { position: absolute; left: 0; width: 1920px; top: 640px; text-align: center; font-size: 54px; font-weight: 500; letter-spacing: -.015em; color: #d4d4d8; }
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="stage">
+    <div id="app">
+      <img id="shot" alt="">
+      <div class="ring" id="ringImpact"></div>
+      <div class="ring" id="ringStale"></div>
+      <div class="ring" id="ringLabel"></div>
+      <div class="ring" id="ringNode1"></div>
+      <div class="ring" id="ringNode2"></div>
+      <div class="ripple" id="ripple"></div>
+      <svg id="cursor" viewBox="0 0 15 22"><path d="M1 1v17.2l4.4-4 2.9 6.6 2.6-1.1-2.9-6.5h5.7z" fill="#0b0b0c" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/></svg>
+    </div>
+  </div>
+  <div id="dim"></div>
+  <div class="spot" id="spotTop"></div>
+  <div class="spot" id="spotBot"></div>
+  <div id="voiceScrim"></div>
+  <div id="band"></div>
+
+  <div id="key" class="mono"><span class="cap" id="keyCap">`</span><span id="keyText">hold to talk</span></div>
+  <div id="quote"></div>
+
+  <div id="term" class="mono">
+    <div class="bar"><i></i><i></i><i></i><span id="termTitle"></span></div>
+    <div class="body" id="termRun"></div>
+    <div class="body" id="termPass"></div>
+  </div>
+  <div id="lensTag" class="mono">Phylo · Verification</div>
+  <div id="lens"><img id="lensShot" alt=""></div>
+  <div id="lensRing"></div>
+  <div id="lockup"><span id="lockupMark"></span>Phylo<span class="what">Version control for physical engineering</span></div>
+
+  <div id="caption"></div>
+
+  <div id="hook">
+    <div class="l1">Software has Git.</div>
+    <div class="l2">Hardware has <em>“Who changed this?”</em></div>
+  </div>
+
+  <div id="outro">
+    <div class="lock"><span id="outroMark"></span><span class="word">Phylo</span></div>
+    <div class="tag">Version control for physical engineering.</div>
+  </div>
+  <div id="flash"></div>
+</div>
+
+<script type="module">
+import { FPS, DURATION, CUTS, SENTENCE, buildTimeline } from "./timeline.js";
+
+const params = new URLSearchParams(location.search);
+const FOOTAGE = params.get("footage") || "footage";
+const $ = (id) => document.getElementById(id);
+
+// ── math ────────────────────────────────────────────────────────────────
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, p) => a + (b - a) * p;
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+const easeOutQuint = (p) => 1 - Math.pow(1 - p, 5);
+const easeInOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const easeOutBack = (p) => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2);
+const linear = (p) => p;
+const inCut = (t, name) => t >= CUTS[name][0] - 1e-6 && t < CUTS[name][1] - 1e-6;
+const show = (el, on) => { el.style.display = on ? "" : "none"; };
+
+// ── the Phylo mark (src/components/dashboard/Shell.tsx) ─────────────────
+function mark(size, drawn = 1) {
+  const pop = (i) => Math.max(0, easeOutBack(clamp(drawn * 3.2 - i * 0.7)));
+  const line = clamp(drawn * 2.4 - 0.5);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 18 18" style="display:block;overflow:visible">
+    <path d="M4 6.2v5.6M5.9 5.1l6.2 2.8M5.9 12.9l6.2-2.8" stroke="#71717a" stroke-width="1.2" fill="none" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - line}"/>
+    <circle cx="4" cy="4" r="${2.2 * pop(0)}" fill="#4ade80"/>
+    <circle cx="4" cy="14" r="${2.2 * pop(1)}" fill="#f5b942"/>
+    <circle cx="14" cy="9" r="${2.2 * pop(2)}" fill="#ededef"/></svg>`;
+}
+$("lockupMark").innerHTML = mark(62);
+
+// ── static builds ───────────────────────────────────────────────────────
+const words = SENTENCE.split(" ");
+const LINE_BREAK = 6; // "I replaced the front left motor" / "because the bearings were damaged."
+$("quote").innerHTML =
+  `<span class="q" data-w="0">“</span>` +
+  words.map((w, i) => `${i === LINE_BREAK ? "<br>" : ""}<span data-w="${i}">${w}${i === words.length - 1 ? "." : " "}</span>`).join("") +
+  `<span class="q" data-w="${words.length - 1}">”</span>`;
+const quoteSpans = [...$("quote").querySelectorAll("span")];
+
+let TL, META, TERM;
+
+async function init() {
+  META = await (await fetch(`${FOOTAGE}/meta.json`)).json();
+  TERM = await (await fetch("rig-output.json")).json();
+  TL = buildTimeline(META);
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  // The terminal shows the rig script's real stdout (tools/rig-output.mjs), large enough to read
+  // on a phone: the two lines it had printed while the test ran, then the line it ended on.
+  $("termTitle").textContent = TERM.command.replace(/ -- .*/, "");
+  const [started, runningLine] = TERM.lines;
+  $("termRun").innerHTML = `<div class="line clip">${esc(started)}</div><div class="line">${esc(runningLine)}<span class="block" id="termBlock"></span></div>`;
+  // The verdict line breaks after its colon, so the reason reads as one line.
+  const verdict = TERM.lines[TERM.lines.length - 1];
+  const colon = verdict.indexOf(": ");
+  const hi = (s) => esc(s).replace("PASSED", `<span class="pass">PASSED</span>`);
+  $("termPass").innerHTML = `<div class="line">${hi(verdict.slice(0, colon + 1))}</div><div class="line" id="termWhy">${esc(verdict.slice(colon + 2))}</div>`;
+  await document.fonts.load('600 70px "Geist"');
+  await document.fonts.load('500 44px "Geist Mono"');
+  await document.fonts.ready;
+}
+
+// ── camera ──────────────────────────────────────────────────────────────
+// A camera is { cx, cy, w, fy }: app point (cx, cy) sits at frame (960, fy); w app px span the frame width.
+const mix = (a, b, p) => ({ cx: lerp(a.cx, b.cx, p), cy: lerp(a.cy, b.cy, p), w: Math.exp(lerp(Math.log(a.w), Math.log(b.w), p)), fy: lerp(a.fy, b.fy, p) });
+function track(t, keys) {
+  if (t <= keys[0].t) return keys[0];
+  for (let i = 1; i < keys.length; i++) {
+    if (t <= keys[i].t) return mix(keys[i - 1], keys[i], (keys[i].ease || easeInOut)(prog(t, keys[i - 1].t, keys[i].t)));
+  }
+  return keys[keys.length - 1];
+}
+
+function cameraAt(t) {
+  const R = TL.rects;
+  if (inCut(t, "running") || inCut(t, "caught")) {
+    // Backdrop only (blurred): a slow push on the Verification page.
+    const [a, b] = inCut(t, "running") ? CUTS.running : CUTS.caught;
+    return track(t, [
+      { t: a, cx: 738, cy: 330, w: 1210, fy: 540 },
+      { t: b, cx: 738, cy: 318, w: 1120, fy: 540, ease: linear },
+    ]);
+  }
+  if (inCut(t, "twin")) {
+    const [lx, ly, lw, lh] = R["twin.label"];
+    const [mx, my] = R["twin.motor"];
+    const focus = { cx: (lx + lw / 2 + mx) / 2 - 24, cy: (ly + lh / 2 + my) / 2 + 6, fy: 470 };
+    const [a, b] = CUTS.twin;
+    return track(t, [
+      { t: a, ...focus, w: 660 },
+      { t: a + 0.3, ...focus, w: 618, ease: easeOut },
+      { t: b, ...focus, w: 590, ease: linear },
+    ]);
+  }
+  const bar = R["flow.bar"];
+  const barY = bar[1] + bar[3] / 2;
+  if (inCut(t, "voice")) {
+    const [a, b] = CUTS.voice;
+    return track(t, [
+      { t: a, cx: 508, cy: barY, w: 664, fy: 972 },
+      { t: a + 0.3, cx: 504, cy: barY, w: 646, fy: 972, ease: easeOut },
+      { t: b, cx: 498, cy: barY, w: 612, fy: 972, ease: linear },
+    ]);
+  }
+  const card = R["flow.card"];
+  const strip = R["flow.strip.validity.after"];
+  const stale = R["flow.strip.stale.after"];
+  const stripCam = { cx: (strip[0] + stale[0] + stale[2]) / 2 + 66, cy: strip[1] + strip[3] / 2, fy: 452 };
+  if (inCut(t, "confirm")) {
+    // Opens already punched in: the selects, the reason, the violet impact box, Confirm and the
+    // capture bar fill the frame at a size a phone can read.
+    const c = { cx: card[0] + card[2] / 2 + 8, cy: 562, fy: 540 };
+    const [a, b] = CUTS.confirm;
+    return track(t, [
+      { t: a, ...c, w: 640 },
+      { t: a + 0.35, ...c, w: 600, ease: easeOut },
+      { t: b, ...c, w: 584, ease: linear },
+    ]);
+  }
+  if (inCut(t, "strip")) {
+    const [a, b] = CUTS.strip;
+    return track(t, [
+      { t: a, ...stripCam, w: 520 },
+      { t: a + 0.3, ...stripCam, w: 500, ease: easeOut },
+      { t: b, ...stripCam, w: 482, ease: linear },
+    ]);
+  }
+  if (inCut(t, "graph")) {
+    const g = { cx: 1023, cy: 359, fy: 486 };
+    const [a, b] = CUTS.graph;
+    return track(t, [
+      { t: a, ...stripCam, w: 482 },
+      { t: a + 0.27, ...g, w: 512, ease: easeOutQuint },
+      { t: b, ...g, w: 484, ease: linear },
+    ]);
+  }
+  return { cx: 640, cy: 360, w: 1280, fy: 540 };
+}
+
+function framePath(clip, frame) {
+  const stride = META.stride || 1;
+  const kept = Math.min(Math.floor(frame / stride) * stride, Math.floor((META.clips[clip].frames - 1) / stride) * stride);
+  return `${FOOTAGE}/${clip}/${String(kept).padStart(4, "0")}.jpg`;
+}
+
+async function setImage(img, src) {
+  if (img.dataset.src === src) return;
+  img.dataset.src = src;
+  img.src = src;
+  await img.decode();
+}
+
+function ring(el, rect, color, t, t0, { pad = 3, hold = 0 } = {}) {
+  const p = prog(t, t0, t0 + 0.55);
+  const on = t >= t0 && (p < 1 || hold);
+  show(el, on);
+  if (!on) return;
+  const grow = pad + easeOut(p) * 7;
+  const steady = hold ? Math.max(0.55, 1 - p) : 1 - p;
+  el.style.left = `${rect[0] - grow}px`;
+  el.style.top = `${rect[1] - grow}px`;
+  el.style.width = `${rect[2] + grow * 2}px`;
+  el.style.height = `${rect[3] + grow * 2}px`;
+  el.style.border = `1.4px solid ${color}`;
+  el.style.boxShadow = `0 0 ${10 + 14 * (1 - p)}px ${color}`;
+  el.style.opacity = String(steady);
+}
+
+// ── one frame ───────────────────────────────────────────────────────────
+window.seek = async function seek(t) {
+  t = clamp(t, 0, DURATION - 1 / FPS / 2);
+  const E = TL.events;
+  const R = TL.rects;
+  const foot = TL.footageAt(t);
+  const cut = foot ? foot.cut : null;
+  const running = cut === "running";
+  const caught = cut === "caught";
+  const voiceOn = cut === "voice";
+
+  // Stage and camera
+  show($("stage"), !!foot);
+  let s = 1;
+  let cam = null;
+  if (foot) {
+    await setImage($("shot"), framePath(foot.clip, foot.frame));
+    cam = cameraAt(t);
+    s = 1920 / cam.w;
+    $("app").style.transform = `translate(${960 - cam.cx * s}px, ${cam.fy - cam.cy * s}px) scale(${s})`;
+    const [mx, my, down] = foot.mouse;
+    show($("cursor"), cut === "twin" || cut === "confirm");
+    $("cursor").style.transform = `translate(${mx - 1}px, ${my - 1}px) scale(${down ? 0.88 : 1})`;
+  }
+  const toFrameY = (appY) => (cam ? cam.fy + (appY - cam.cy) * s : 0);
+
+  // Click ripple on Confirm
+  const rp = prog(t, E.click, E.click + 0.42);
+  const rippleOn = cut === "confirm" && t >= E.click && rp < 1;
+  show($("ripple"), !!rippleOn);
+  if (rippleOn) {
+    const c = R["flow.card.confirm"];
+    const d = 8 + easeOut(rp) * 46;
+    Object.assign($("ripple").style, { left: `${c[0] + c[2] * 0.55}px`, top: `${c[1] + c[3] * 0.55}px`, width: `${d}px`, height: `${d}px`, opacity: String(1 - rp) });
+  }
+
+  // Rings in app space
+  ring($("ringLabel"), R["twin.label"], "#9dc7fc", cut === "twin" ? t : -1, E.twinHover - 0.02, { pad: 2 });
+  ring($("ringImpact"), R["flow.card.impact"], "#a78bfa", cut === "confirm" ? t : -1, CUTS.confirm[0] + 0.22, { pad: 2, hold: 1 });
+  ring($("ringStale"), R["flow.strip.stale.after"].map((v, i) => (i === 0 ? v + 4 : i === 2 ? v - 8 : i === 1 ? v + 5 : v - 10)), "#f5b942", cut === "strip" ? t : -1, E.stale, { pad: 0, hold: 1 });
+  const graphT = cut === "graph" ? t : -1;
+  ring($("ringNode1"), R["flow.node.drivetrain-calibration"], "#f5b942", graphT, E.graphStale[0], { pad: 1, hold: 1 });
+  ring($("ringNode2"), R["flow.node.navigation-localization"], "#f5b942", graphT, E.graphStale[1], { pad: 1, hold: 1 });
+
+  // Dimming. The setup and payoff shots sit over a blurred Verification page.
+  const split = running || caught;
+  $("stage").style.filter = split ? "blur(7px) saturate(.9)" : "";
+  $("dim").style.background = split ? "rgba(9,10,12,.68)" : "transparent";
+  const stripOn = cut === "strip";
+  show($("spotTop"), stripOn);
+  show($("spotBot"), stripOn);
+  if (stripOn) {
+    const r = R["flow.strip.validity.after"];
+    const top = toFrameY(r[1]) - 2;
+    const bot = toFrameY(r[1] + r[3]) + 2;
+    Object.assign($("spotTop").style, { top: "0px", height: `${Math.max(0, top)}px` });
+    Object.assign($("spotBot").style, { top: `${bot}px`, height: `${1080 - bot}px` });
+  }
+  show($("voiceScrim"), voiceOn);
+  if (voiceOn) $("voiceScrim").style.height = `${Math.max(0, toFrameY(R["flow.bar"][1] - 40) + 14)}px`; // down to the dock row above the bar
+
+  // Flash on the hard cuts that open a new part of the story
+  let flash = 0;
+  for (const c of [CUTS.running[0], CUTS.voice[0], CUTS.strip[0], CUTS.caught[0], CUTS.outro[0]]) if (t >= c) flash = Math.max(flash, 0.16 * (1 - prog(t, c, c + 0.17)));
+  $("flash").style.opacity = String(flash);
+  show($("flash"), flash > 0.001);
+
+  // Captions (the four from the judge's report)
+  const OK = `style="color:var(--ok)"`;
+  const pass = `<span class="first">Rig says <span ${OK}>PASS.</span></span>`;
+  const caps = [
+    { a: CUTS.running[0] + 0.08, b: CUTS.twin[1], html: `<span style="color:var(--accent)">Mid-test,</span> someone swaps a motor.` },
+    { a: E.stale + 0.03, b: CUTS.graph[1], html: `Two <span ${OK}>passing</span> tests go <span style="color:var(--warn)">stale.</span>` },
+    // The second sentence is appended to a caption that stays up: the first slides aside to make room.
+    { a: E.rigPass + 0.06, b: E.flagged, html: pass, hold: true },
+    { a: E.flagged, b: CUTS.caught[1], html: `${pass} <span class="grow">Phylo says <span style="color:var(--bad)">retest.</span></span>`, grow: true, hold: true },
+  ];
+  const cap = caps.find((c) => t >= c.a && t < c.b);
+  show($("caption"), !!cap);
+  show($("band"), !!cap && !split);
+  if (cap) {
+    if ($("caption").dataset.html !== cap.html) { $("caption").innerHTML = `<span class="line">${cap.html}</span>`; $("caption").dataset.html = cap.html; }
+    // hold: stays up until the cut. grow: only the appended sentence animates in.
+    const p = cap.grow ? 1 : easeOut(prog(t, cap.a, cap.a + 0.2));
+    const out = cap.hold ? 0 : prog(t, cap.b - 0.1, cap.b);
+    $("caption").style.opacity = String(Math.min(p, 1 - out));
+    let dx = 0;
+    const grow = $("caption").querySelector(".grow");
+    if (grow) {
+      const g = easeInOut(prog(t, cap.a, cap.a + 0.24));
+      grow.style.opacity = String(easeOut(prog(t, cap.a + 0.06, cap.a + 0.26)));
+      // At g = 0 the first sentence is centred, exactly where the previous caption left it.
+      dx = (($("caption").querySelector(".line").offsetWidth - $("caption").querySelector(".first").offsetWidth) / 2) * (1 - g);
+    }
+    $("caption").style.transform = `translate(${dx}px, ${(1 - p) * 20}px)`;
+  }
+
+  // Hook. Frame 0 already shows the first line: it is the first thing a loop or a cover shows.
+  // The second line rises in on the beat, as it does in the 10-second trial.
+  const hookOn = inCut(t, "hook");
+  show($("hook"), hookOn);
+  if (hookOn) {
+    const l2 = $("hook").querySelector(".l2");
+    const p2 = easeOut(prog(t, E.hookWrong, E.hookWrong + 0.35));
+    l2.style.opacity = String(p2);
+    l2.style.transform = `translateY(${(1 - p2) * 24}px)`;
+  }
+
+  // Voice: the spoken sentence, large, arriving with the real transcript in the bar below it
+  show($("key"), voiceOn);
+  show($("quote"), voiceOn);
+  if (voiceOn) {
+    const held = t >= E.keydown && t < E.keyup;
+    $("keyCap").style.transform = held ? "translateY(5px) scale(.95)" : "";
+    $("keyCap").style.borderColor = held ? "#f87171" : "#3a3d44";
+    $("keyCap").style.boxShadow = held ? "0 0 0 5px rgba(248,113,113,.16), 0 0 34px rgba(248,113,113,.4)" : "0 6px 0 #121316";
+    $("keyText").textContent = held ? "listening" : "hold to talk";
+    $("keyText").style.color = held ? "#f87171" : "#a1a1aa";
+    $("key").style.opacity = String(easeOut(prog(t, CUTS.voice[0], CUTS.voice[0] + 0.15)));
+    for (const span of quoteSpans) {
+      const w = E.words[Number(span.dataset.w)];
+      const p = easeOut(prog(t, w.t, w.t + 0.13));
+      span.style.opacity = String(p);
+      span.style.transform = `translateY(${(1 - p) * 16}px)`;
+    }
+  }
+
+  // Terminal and lens: the setup ("a test is running") and the payoff share one layout
+  show($("term"), split);
+  show($("termRun"), running);
+  show($("termPass"), caught);
+  const lensOn = running || (caught && t >= E.flagged);
+  show($("lens"), lensOn);
+  show($("lensTag"), lensOn);
+  show($("lensRing"), caught && t >= E.flagged);
+  if (split) {
+    const a = running ? CUTS.running[0] : CUTS.caught[0];
+    const p = easeOut(prog(t, a, a + 0.2));
+    $("term").style.opacity = String(p);
+    $("term").style.transform = `translateY(${(1 - p) * 26}px)`;
+  }
+  if (running) $("termBlock").style.opacity = Math.floor((t - CUTS.running[0]) / 0.25) % 2 === 0 ? "1" : "0"; // blinks on the eighth-note
+  if (caught) {
+    const pop = prog(t, E.rigPass, E.rigPass + 0.35);
+    $("termPass").querySelector(".pass").style.boxShadow = `0 0 ${36 * (1 - pop)}px rgba(74,222,128,${0.9 * (1 - pop)})`;
+    $("termWhy").style.color = t >= E.flagged ? "#f5b942" : "#d4d4d8";
+  }
+  if (lensOn) {
+    await setImage($("lensShot"), framePath(foot.clip, foot.frame));
+    // The same crop of the same row in both shots: status tag, test name, and the line under it.
+    const st = R["catch.status"];
+    const rt = R["catch.retest"];
+    const rowTop = running ? R["running.started"][1] - (rt[1] - (st[1] - 17)) : st[1] - 17;
+    const src = { x: st[0] - 13, y: rowTop, w: rt[0] + rt[2] + 22 - (st[0] - 13), h: 54 };
+    const w = 1700;
+    const k = w / src.w;
+    const h = src.h * k;
+    const x = 110;
+    const y = 510;
+    const a = running ? CUTS.running[0] + 0.1 : E.flagged;
+    const p = running ? easeOut(prog(t, a, a + 0.22)) : easeOutBack(prog(t, a, a + 0.3));
+    const scale = running ? 1 : lerp(1.07, 1, p);
+    const dy = running ? (1 - p) * 26 : 0;
+    Object.assign($("lens").style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, transform: `translateY(${dy}px) scale(${scale})`, opacity: String(clamp(p * 2)), boxShadow: "0 30px 80px rgba(0,0,0,.65)", border: running ? "1.5px solid #34373d" : "none" });
+    $("lensShot").style.transform = `translate(${-src.x * k}px, ${-src.y * k}px) scale(${k})`;
+    Object.assign($("lensTag").style, { left: `${x + 6}px`, top: `${y - 48}px`, opacity: String(clamp(p * 2)), transform: `translateY(${dy}px)` });
+    if (caught) {
+      // One pulse when the row turns red, and a softer one when the logo arrives.
+      const pulse = Math.max(1 - prog(t, E.flagged, E.flagged + 0.6), 0.5 * (1 - prog(t, E.lockup, E.lockup + 0.7)) * (t >= E.lockup ? 1 : 0));
+      Object.assign($("lensRing").style, { left: `${x - 4}px`, top: `${y - 4}px`, width: `${w + 8}px`, height: `${h + 8}px`, transform: `scale(${scale})`, opacity: String(clamp(p * 2)), boxShadow: `0 0 ${26 + 60 * pulse}px rgba(248,113,113,${0.35 + 0.5 * pulse})` });
+    }
+  }
+
+  // Logo lockup on the payoff shot
+  const lockOn = caught && t >= E.lockup;
+  show($("lockup"), lockOn);
+  if (lockOn) {
+    const p = easeOut(prog(t, E.lockup, E.lockup + 0.3));
+    $("lockup").style.opacity = String(p);
+    $("lockup").style.transform = `translateY(${(1 - p) * -18}px)`;
+  }
+
+  // Outro
+  const outroOn = inCut(t, "outro");
+  show($("outro"), outroOn);
+  if (outroOn) {
+    const a = CUTS.outro[0];
+    $("outroMark").innerHTML = mark(190, prog(t, a, a + 0.45));
+    const pw = easeOut(prog(t, a + 0.02, a + 0.26));
+    const word = $("outro").querySelector(".word");
+    word.style.opacity = String(pw);
+    word.style.transform = `translateX(${(1 - pw) * 36}px)`;
+    const pt = easeOut(prog(t, a + 0.1, a + 0.34));
+    const tag = $("outro").querySelector(".tag");
+    tag.style.opacity = String(pt);
+    tag.style.transform = `translateY(${(1 - pt) * 18}px)`;
+  }
+};
+
+window.ready = init().then(() => window.seek(0));
+window.info = () => ({ events: TL.events, start: TL.start });
+</script>
+</body>
+</html>
