@@ -38,6 +38,7 @@ export function applyCommit(
     message: request.message,
     ...(request.reason !== undefined ? { reason: request.reason } : {}),
     ...(request.source !== undefined ? { source: request.source } : {}),
+    ...(request.transcript !== undefined ? { transcript: request.transcript } : {}),
     timestamp: context.timestamp,
     changes: request.changes.map((change) => ({ ...change })),
     ...impact,

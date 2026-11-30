@@ -16,6 +16,8 @@ export interface Component {
   category: string;
   version: number;
   description: string;
+  /** Other names engineers use for this part ("FL motor"). Used to match spoken or typed changes. */
+  aliases?: string[];
 }
 
 export interface Dependency {
@@ -55,6 +57,8 @@ export interface EngineeringCommit {
   message: string;
   reason?: string;
   source?: CommitSource;
+  /** What the engineer said or typed, kept verbatim for audit. */
+  transcript?: string;
   timestamp: string;
   changes: ComponentChange[];
   affectedComponentIds: string[];
@@ -100,8 +104,47 @@ export interface CommitRequest {
   message: string;
   reason?: string;
   source?: CommitSource;
+  transcript?: string;
   changes: ComponentChange[];
   expectedStateVersion: number;
+}
+
+export type ChangeType = "replaced" | "adjusted" | "firmware" | "removed" | "added";
+export const CHANGE_TYPES = ["replaced", "adjusted", "firmware", "removed", "added"] as const satisfies readonly ChangeType[];
+
+/** Who filled the draft in. The engine never reads this; it is shown to the engineer. */
+export type DraftParser = "llm" | "matcher";
+
+/**
+ * A proposed commit awaiting an engineer's confirmation. A draft never changes
+ * project state: only POST /api/commits does, after the engineer confirms.
+ */
+export interface CommitDraft {
+  /** Null when the description did not identify one component. The engineer picks it. */
+  componentId: string | null;
+  changeType: ChangeType;
+  /** Preview only. The engine assigns the real version when the commit is applied. */
+  fromVersion?: number;
+  toVersion?: number;
+  message: string;
+  reason?: string;
+  engineerId?: string;
+  source: CommitSource;
+  transcript: string;
+  /** 0 to 1: how sure the parser is about the component. */
+  confidence: number;
+  parser: DraftParser;
+}
+
+export interface DraftRequest {
+  text: string;
+  selectedComponentId?: string;
+  engineerId: string;
+  source?: "voice" | "typed";
+}
+
+export interface DraftResponse {
+  draft: CommitDraft;
 }
 
 export interface StartTestRequest {

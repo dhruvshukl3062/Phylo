@@ -81,7 +81,7 @@ in the tasks below.
   .env.example AGENTS.md` finds nothing. A commit posted with `source: "dashboard"` is
   stored as `manual`. Checks pass.
 
-- [ ] **T2 · Commit drafts: model + parser + API**
+- [x] **T2 · Commit drafts: model + parser + API**
   Add `CommitDraft` (component id, change type replaced/adjusted/firmware/removed/added,
   from→to version preview, reason, engineer, source, raw transcript, confidence, parser).
   `POST /api/commits/draft` takes `{ text, selectedComponentId?, engineerId, source? }`

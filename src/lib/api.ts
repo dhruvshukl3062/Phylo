@@ -19,8 +19,16 @@ export const commitSchema = z.object({
   reason: z.string().optional(),
   // "dashboard" is the pre-capture name for "manual"; older clients and stored commits still use it.
   source: z.enum([...COMMIT_SOURCES, "dashboard"]).optional().transform((s) => (s === "dashboard" ? "manual" : s)),
+  transcript: z.string().max(2000).optional(),
   changes: z.array(componentChange).min(1),
   expectedStateVersion,
+});
+
+export const draftSchema = z.object({
+  text: z.string().trim().min(1).max(2000),
+  selectedComponentId: z.string().min(1).optional(),
+  engineerId,
+  source: z.enum(["voice", "typed"]).optional(),
 });
 
 export const simulateSchema = z.object({ changes: z.array(componentChange).min(1) });
