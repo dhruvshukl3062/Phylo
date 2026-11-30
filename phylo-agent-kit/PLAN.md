@@ -119,7 +119,7 @@ in the tasks below.
   reproduces the demo outcome (80%, 2 stale: Drivetrain calibration + Navigation
   localization).
 
-- [ ] **T5 · Revision-stamped test runs**
+- [x] **T5 · Revision-stamped test runs**
   A run already snapshots per-component versions at start. Also record the project
   revision at start and at report time. When a dependency changed mid-run the engine
   keeps today's behaviour (result saved, run `conflict`, test stays stale) and the UI

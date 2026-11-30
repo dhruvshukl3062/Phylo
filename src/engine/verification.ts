@@ -15,10 +15,7 @@ import {
   type TimestampContext,
 } from "./versioning";
 
-/**
- * Engine-owned additive JSON field; shared TestRun and function signatures stay intact.
- * Persist this field along with the run so conflicts retain the engineer's report.
- */
+/** A finished run: the reported result and completion time are always present. */
 export interface CompletedTestRun extends TestRun {
   result: TestResult;
   completedAt: string;
@@ -53,6 +50,7 @@ export function startTest(
     testId: request.testId,
     engineerId: request.engineerId,
     startedAt: context.timestamp,
+    startedRevision: state.revision,
     componentVersions: captureComponentVersions(state, componentIds),
     status: "running",
   };
@@ -97,6 +95,7 @@ export function completeTest(
     ...activeRun,
     componentVersions: { ...activeRun.componentVersions },
     completedAt: context.timestamp,
+    completedRevision: state.revision,
     result: request.result,
     status: hasConflict ? "conflict" : request.result,
     ...(hasConflict ? { conflictingComponentIds } : {}),

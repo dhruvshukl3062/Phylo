@@ -220,6 +220,18 @@ export function verificationConflicts(state: ProjectState, index: NodeIndex): Ve
   return out;
 }
 
+/**
+ * "Passed on r0 · hardware now r1" for a result reported against hardware that changed
+ * while the test ran. Null for any other run, and for runs recorded before revisions
+ * were stamped.
+ */
+export function supersededLabel(run: TestRun, currentRevision: number, sessionReports?: ReadonlyMap<string, TestResult>): string | null {
+  if (run.status !== "conflict" || run.startedRevision === undefined) return null;
+  const reported = reportedResult(run, sessionReports);
+  const verb = reported === "passed" ? "Passed" : reported === "failed" ? "Failed" : "Reported";
+  return `${verb} on r${run.startedRevision} · hardware now r${currentRevision}`;
+}
+
 export function formatElapsed(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
   const m = Math.floor(s / 60);

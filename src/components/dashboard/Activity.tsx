@@ -16,6 +16,7 @@ import {
   reportedResult,
   safeExplain,
   sortCommitsDesc,
+  supersededLabel,
   timeAgo,
 } from "./lib";
 import { Avatar, EmptyState, Mono, PanelHeader, SectionLabel, Segmented, StatusIcon, StatusPill, TestTag, runStatusToDisplay } from "./ui";
@@ -162,7 +163,7 @@ export function ActivityFeed({
                   onToggle={() => onSelectCommit(selectedCommitId === ev.commit.id ? null : ev.commit.id)}
                 />
               ) : (
-                <RunEntry key={ev.key} run={ev.run} phase={ev.phase} index={index} now={now} reportedResults={reportedResults} />
+                <RunEntry key={ev.key} run={ev.run} phase={ev.phase} index={index} now={now} revision={state.revision} reportedResults={reportedResults} />
               ),
             )}
           </ol>
@@ -238,12 +239,14 @@ function RunEntry({
   phase,
   index,
   now,
+  revision,
   reportedResults,
 }: {
   run: TestRun;
   phase: "started" | "finished";
   index: NodeIndex;
   now: number;
+  revision: number;
   reportedResults: ReadonlyMap<string, TestResult>;
 }) {
   const who = index.engineers.get(run.engineerId);
@@ -259,7 +262,9 @@ function RunEntry({
       </span>
       <p className="min-w-0 flex-1 truncate text-[12px] text-muted">
         <span className="text-fg">{who?.name ?? run.engineerId}</span> {verb} <span className="text-fg">{nodeName(index, run.testId)}</span>
-        {phase === "finished" && run.status === "conflict" && <span className="ml-1.5 font-medium text-bad">· conflict</span>}
+        {phase === "finished" && run.status === "conflict" && (
+          <span className="ml-1.5 font-medium text-bad">· {supersededLabel(run, revision, reportedResults)?.toLowerCase() ?? "conflict"} · retest</span>
+        )}
       </p>
       <time dateTime={at} className="shrink-0 font-mono text-[11px] text-faint">
         {timeAgo(at, now)}

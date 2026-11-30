@@ -76,6 +76,11 @@ export interface TestRun {
   componentVersions: ComponentVersions;
   status: TestRunStatus;
   conflictingComponentIds?: string[];
+  /** What was reported. On a conflict the status says "conflict" and this keeps the pass or fail. */
+  result?: TestResult;
+  /** Project revision when the run started and when its result was reported. */
+  startedRevision?: number;
+  completedRevision?: number;
 }
 
 export interface ProjectState {
