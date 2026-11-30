@@ -268,14 +268,14 @@ export function DashboardWorkspace({
               <div className={showWorkspace ? "flex min-h-0 flex-1 flex-col gap-px bg-line lg:flex-row" : "hidden"}>
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-px">
                   <div className={`grid min-h-0 min-w-0 flex-1 gap-px ${focus ? "lg:grid-cols-1" : "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"}`}>
-                    <section aria-label="Digital twin" className={`${focus === "graph" ? "hidden" : "flex"} h-[600px] min-h-0 min-w-0 flex-col bg-panel lg:h-auto`}>
+                    <section aria-label="Digital twin" className={`${focus === "graph" ? "hidden" : "flex"} ${localProjectId ? "h-auto" : "h-[600px]"} min-h-0 min-w-0 flex-col bg-panel lg:h-auto`}>
                       <PanelHeader
                         title="Digital twin"
                         meta={`${state.components.length} components`}
                         right={<>{projectTools}<FocusToggle panel="robot" focus={focus} onFocus={setFocus} label="digital twin" /></>}
                       />
                       <div className="relative min-h-0 flex-1">
-                        <div className="absolute inset-0 overflow-y-auto [&_[data-mode='3d']]:!min-h-[220px]">
+                        <div className={localProjectId ? "overflow-y-auto lg:absolute lg:inset-0" : "absolute inset-0 overflow-y-auto [&_[data-mode='3d']]:!min-h-[220px]"}>
                           {renderModel ? renderModel({ state, selectedNodeId, onNodeSelect: selectNode, highlightedNodeIds: simActive ? highlight.ids : undefined }, explicitCommit) :
                             <RobotModel state={state} highlightedNodeIds={highlight.ids} selectedNodeId={selectedNodeId} onNodeSelect={selectNode} />}
                         </div>

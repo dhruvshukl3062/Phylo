@@ -109,7 +109,7 @@ function ModelParts({ model, state, selectedNodeId, onNodeSelect, highlightedNod
   }, [bindings, onNodeSelect, selectedNodeId]);
 
   return (
-    <div className="flex h-full min-h-[330px] flex-col bg-bg">
+    <div className={`flex flex-col bg-bg lg:h-full ${unavailable ? "" : "min-h-[330px]"}`}>
       <div className="flex items-center gap-2 border-b border-line bg-panel px-3 py-1">
         <Box size={14} className="shrink-0 text-muted" />
         <h3 className="min-w-0 flex-1 truncate text-xs font-medium" title={model.fileName}>{model.fileName}</h3>

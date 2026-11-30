@@ -170,7 +170,7 @@ export function TopBar({
       </span>
       {projectMenu}
 
-      <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+      <nav aria-label="Breadcrumb" className={`${local ? "hidden sm:flex" : "flex"} min-w-0 items-center gap-1.5 text-[13px]`}>
         <span className="hidden truncate text-muted sm:inline">{robotName}</span>
         <span className="hidden text-faint sm:inline" aria-hidden>
           /
