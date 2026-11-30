@@ -28,14 +28,14 @@ no longer counts.
   polling never pauses):
   1. Priya (Acting as → Priya Patel, dashboard demo switching) clicks **Re-run** on
      *Drivetrain calibration* → her running test appears.
-  2. Alex speaks into VoiceOS Agent Mode: **"I replaced the front-left motor because the
-     bearings were damaged."** → VoiceOS confirmation card → **Record commit** → both dashboards
+  2. Alex holds the mic button in Phylo's **Log change** bar and says: **"I replaced the
+     front-left motor because the bearings were damaged."** → draft card → **Confirm** → both dashboards
      update within ~1.5 s: *front-left-motor v1 → v2*, **Stale tests: 2**, rev 1, commit card with
      Alex Chen, the voice badge and the reason.
   3. Priya's **Arm repeatability** stays green (selective invalidation).
   4. Priya clicks **Pass** → the run completes as **conflict**: "Last result invalid · hardware
      changed mid-run", reported pass retained, v1 → v2 explanation, conflict entry under Runs.
-- Alex's utterance is real recorded audio from VoiceOS; exclude VoiceOS's spoken replies.
+- Alex's utterance is real recorded audio, captured while Phylo's capture bar transcribes it.
 
 ## Script — narrator reads everything except the quoted line, which Alex says live
 
@@ -57,8 +57,8 @@ no longer counts.
 | 04–08 | "One replaced motor can make yesterday's passing tests obsolete." | Verification validity 100% · 10 of 10, robot still visible | Eye moves motor → green metric. Let it land |
 | 08–13 | "Meet Phylo: version control for physical engineering, built around your voice." | Full dashboard: robot, Verification, Voice activity, Commit history | Small title "Phylo", subtitle. Real UI stays dominant |
 | 13–17 | "Priya starts calibration. Alex reports a motor replacement." | Priya: Acting as Priya Patel → Re-run Drivetrain calibration → running | Labels "PRIYA · CALIBRATION", "ALEX · HARDWARE CHANGE". Caption "Demo sequence · test interval condensed" |
-| 17–22 | Alex, live: "I replaced the front-left motor because the bearings were damaged." | VoiceOS Agent Mode over Phylo | Duck music. Real capture UI, accurate caption |
-| 22–27 | silence | VoiceOS confirmation → Record commit | The credible pause. Shorten only idle wait, caption "Waiting shortened" |
+| 17–22 | Alex, live: "I replaced the front-left motor because the bearings were damaged." | Phylo's Log change bar, live transcript | Duck music. Real capture UI, accurate caption |
+| 22–27 | silence | Draft card with impact preview → Confirm | The credible pause. Shorten only idle wait, caption "Waiting shortened" |
 | 27–36 | "Alex's words become a commit: who changed what, why, and the exact version difference. Two tests stale. Both engineers updated." | Alex's 3D motor highlight + Priya's dashboard updating; Graph → Impact; click the new Voice activity card: Alex Chen, voice badge, reason, v1 → v2; Stale tests: 2, rev 1 on both | Central reveal. Synced crops of both recordings, push into the version diff. Keep commit→update continuous |
 | 36–39 | "The arm stays verified." | Priya's Verification → All: Arm repeatability still green | Tight crop. Caption "Only affected tests." |
 | 39–42 | "Priya reports a pass." | Click Pass on the running row | Hold on click + response; pull music back |
@@ -71,9 +71,10 @@ no longer counts.
 
 - Reset first: `POST /api/reset` with `x-phylo-reset-key` (or a fresh memory-store server).
   Seeding alone does not overwrite an existing project.
-- Alex's VoiceOS integration: `mcp/` installed, `PHYLO_ENGINEER_ID=engineer-alex` with its
-  matching backend token. Attribution comes from configuration; confirm the resulting commit has
-  Alex's author snapshot and `source: "voice"`.
+- Alex's dashboard: **Acting as → Alex Chen**, Chrome with microphone permission granted for the
+  site. Attribution comes from the acting engineer; confirm the resulting commit has Alex's author
+  snapshot and `source: "voice"`. If speech recognition is unavailable, type the same sentence:
+  the commit is then badged "Typed", so caption it accurately.
 - Preload views (Alex on Schematic → 3D, Priya on Graph with Verification visible); clear
   simulations, filters and selections. Record the clean opening first, then the sequence in one
   continuous take on both screens.
@@ -88,7 +89,7 @@ no longer counts.
 | Failure | Avoid it by |
 |---|---|
 | Recording `/visualization-preview` | Use `/` |
-| Clicking "Voice activity" expecting a mic | Activate the real VoiceOS client; the panel only displays |
+| Speech recognition fails on venue Wi-Fi | Chrome's recognizer needs the network. Type the sentence into Log change instead |
 | Commit lacks author/voice badge | Rehearse against the real backend first |
 | Second client looks frozen | Keep its window visible; polling is ~1.5 s |
 | Calibration still "Running" after the motor change | Expected; show Stale tests: 2, reveal the conflict after Pass |

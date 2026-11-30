@@ -157,7 +157,7 @@ in the tasks below.
   *Accept:* reset → demo path → reset → demo path works twice in a row (covered by the
   e2e in T9 and a route test here).
 
-- [ ] **T9 · End-to-end demo test + polish**
+- [x] **T9 · End-to-end demo test + polish**
   Playwright e2e for the full story against the in-memory store, using typed capture in
   place of the mic and the ingest API in place of the rig. Fix any copy that still
   says VoiceOS or overclaims (never imply Phylo detected a physical swap it was only
