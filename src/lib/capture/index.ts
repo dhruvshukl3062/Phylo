@@ -24,6 +24,9 @@ export async function parseDraft(
   if (!parsed) return fallback;
   if (parsed.componentId && !components.some((c) => c.id === parsed.componentId)) return fallback;
   // The model was unsure but the words name a part outright: keep the deterministic match.
-  if (!parsed.componentId && fallback.componentId) return { ...fallback, changeType: parsed.changeType, ...(parsed.reason ? { reason: parsed.reason } : {}) };
+  // Two readings disagree, so the card asks the engineer to check the component.
+  if (!parsed.componentId && fallback.componentId) {
+    return { ...fallback, confidence: Math.min(fallback.confidence, 0.5), changeType: parsed.changeType, ...(parsed.reason ? { reason: parsed.reason } : {}) };
+  }
   return buildDraft(text, components, { ...parsed, parser: "llm" }, options);
 }

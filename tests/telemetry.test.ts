@@ -58,6 +58,26 @@ describe("recordTelemetry", () => {
     expect(reverted.state.pendingDrafts).toEqual([]);
   });
 
+  it("judges each field on its own, so a partial report never withdraws another field's draft", () => {
+    const serial = recordTelemetry(seed(), { deviceId: "motor-controller", serial: "MC-0999" }, creation("draft-1"));
+    // Firmware matches the record, but says nothing about the serial.
+    const fwSame = recordTelemetry(serial.state, { deviceId: "motor-controller", firmwareVersion: "1.2" }, creation("draft-2"));
+    expect(fwSame.outcome).toBe("already-pending");
+    expect(fwSame.state.pendingDrafts?.map((d) => d.id)).toEqual(["draft-1"]);
+
+    // A firmware difference joins the pending serial difference instead of replacing it.
+    const both = recordTelemetry(serial.state, { deviceId: "motor-controller", firmwareVersion: "1.3" }, creation("draft-3"));
+    expect(both.state.pendingDrafts).toHaveLength(1);
+    expect(both.draft).toMatchObject({ changeType: "replaced", detected: { firmware: { from: "1.2", to: "1.3" }, serial: { from: "MC-0417", to: "MC-0999" } } });
+
+    // Only the field that matches again is cleared.
+    const serialBack = recordTelemetry(both.state, { deviceId: "motor-controller", serial: "MC-0417" }, creation("draft-4"));
+    expect(serialBack.draft?.detected).toEqual({ deviceId: "motor-controller", firmware: { from: "1.2", to: "1.3" } });
+    const allBack = recordTelemetry(serialBack.state, { deviceId: "motor-controller", firmwareVersion: "1.2" }, creation("draft-5"));
+    expect(allBack).toMatchObject({ outcome: "resolved", draft: null });
+    expect(allBack.state.pendingDrafts).toEqual([]);
+  });
+
   it("drafts a serial change as a part replacement", () => {
     const result = recordTelemetry(seed(), { deviceId: "Drive controller", serial: "MC-0902" }, creation("draft-1"));
     expect(result.draft).toMatchObject({

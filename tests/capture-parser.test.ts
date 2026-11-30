@@ -43,6 +43,21 @@ describe("deterministic matcher", () => {
     expect(matchDraft("something feels off", components)).toMatchObject({ componentId: null, confidence: 0, message: "Hardware change" });
   });
 
+  it.each([
+    "swapped the wheel encoder on the front-left motor",
+    "replaced the camera, it sits next to the front right motor",
+    "replaced the gripper pads, arm controller untouched",
+    "re-seated the battery connector on the motor controller",
+  ])("does not pick one of two named parts: %s", (text) => {
+    expect(matchComponent(text, components)).toEqual({ componentId: null, confidence: 0.2 });
+  });
+
+  it("treats a name inside a longer name as one mention", () => {
+    expect(matchComponent("replaced the arm controller", components)).toEqual({ componentId: "arm-controller", confidence: 0.9 });
+    expect(matchComponent("checked the navigation subsystem", components).componentId).toBe("navigation");
+    expect(matchComponent("replaced the e-stop relay", components).componentId).toBe("safety-controller");
+  });
+
   it("ignores parts that only appear in the reason", () => {
     const draft = matchDraft("replaced the motor controller because the front left motor stalled", components);
     expect(draft.componentId).toBe("motor-controller");
@@ -61,7 +76,10 @@ describe("deterministic matcher", () => {
 
   it("lets the selected component override the words", () => {
     const draft = matchDraft(sentence, components, { selectedComponentId: "imu" });
-    expect(draft).toMatchObject({ componentId: "imu", confidence: 1, message: "Replaced IMU", changeType: "replaced" });
+    expect(draft).toMatchObject({ componentId: "imu", message: "Replaced IMU", changeType: "replaced" });
+    // Words that clearly name another part keep the selection but flag it for a check.
+    expect(matchDraft(sentence, components, { selectedComponentId: "imu" }).confidence).toBeLessThan(0.6);
+    expect(matchDraft("swapped it out", components, { selectedComponentId: "imu" }).confidence).toBe(1);
     // An unknown selection is ignored instead of producing a draft for a part that does not exist.
     expect(matchDraft(sentence, components, { selectedComponentId: "warp-drive" }).componentId).toBe("front-left-motor");
   });
@@ -100,11 +118,14 @@ describe("parseDraft", () => {
 
   it("keeps an outright name match when the model is unsure", async () => {
     const unsure: ChangeParser = async () => ({ componentId: null, changeType: "replaced", confidence: 0 });
-    expect(await parseDraft(sentence, components, {}, unsure)).toMatchObject({ componentId: "front-left-motor", parser: "matcher" });
+    expect(await parseDraft(sentence, components, {}, unsure)).toMatchObject({ componentId: "front-left-motor", parser: "matcher", confidence: 0.5 });
   });
 
   it("applies the selected component over the model", async () => {
     const model: ChangeParser = async () => ({ componentId: "camera", changeType: "replaced", confidence: 0.9 });
-    expect(await parseDraft("swapped it", components, { selectedComponentId: "lidar" }, model)).toMatchObject({ componentId: "lidar", confidence: 1 });
+    // The selection wins, and because the model read a different part the card asks for a check.
+    expect(await parseDraft("swapped it", components, { selectedComponentId: "lidar" }, model)).toMatchObject({ componentId: "lidar", confidence: 0.5 });
+    const agrees: ChangeParser = async () => ({ componentId: "lidar", changeType: "replaced", confidence: 0.9 });
+    expect(await parseDraft("swapped it", components, { selectedComponentId: "lidar" }, agrees)).toMatchObject({ componentId: "lidar", confidence: 1 });
   });
 });

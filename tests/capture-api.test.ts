@@ -35,10 +35,16 @@ describe("commit source", () => {
     expect((await getState()).commits[0].source).toBe("manual");
   });
 
-  it.each(["voice", "typed", "rig", "firmware", "manual"])("accepts %s", async (source) => {
+  it.each(["voice", "typed", "rig", "manual"])("accepts %s", async (source) => {
     const res = await commit(source);
     expect(res.status).toBe(201);
     expect((await res.json()).commit.source).toBe(source);
+  });
+
+  it("rejects a firmware source that confirms no telemetry draft", async () => {
+    const res = await commit("firmware");
+    expect(res.status).toBe(422);
+    expect((await res.json()).code).toBe("INVALID_SOURCE");
   });
 
   it("rejects an unknown source", async () => {

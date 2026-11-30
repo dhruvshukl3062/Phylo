@@ -76,6 +76,8 @@ export function ConfirmCard({
       return;
     }
     let cancelled = false;
+    // Never show the previous component's impact under the new one.
+    setImpact(null);
     run.current([{ componentId, action: changeType }])
       .then((result) => {
         if (cancelled) return;
@@ -231,7 +233,7 @@ export function ConfirmCard({
         </Button>
         <Button
           variant="primary"
-          disabled={busy || !component}
+          disabled={busy || !component || (!impact && !impactError)}
           onClick={() => component && onConfirm({ componentId: component.id, changeType, message, ...(reason.trim() ? { reason: reason.trim() } : {}) })}
         >
           <Check size={11} aria-hidden /> Confirm

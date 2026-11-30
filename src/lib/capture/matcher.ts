@@ -35,12 +35,16 @@ function tokens(text: string): string[] {
     .map(singular);
 }
 
-function contains(haystack: string[], needle: string[]): boolean {
+/** Start index of the phrase in the text, or -1. */
+function indexOfPhrase(haystack: string[], needle: string[]): number {
+  if (needle.length === 0) return -1;
   for (let i = 0; i + needle.length <= haystack.length; i++) {
-    if (needle.every((t, j) => haystack[i + j] === t)) return true;
+    if (needle.every((t, j) => haystack[i + j] === t)) return i;
   }
-  return false;
+  return -1;
 }
+
+const contains = (haystack: string[], needle: string[]): boolean => indexOfPhrase(haystack, needle) >= 0;
 
 /** How well one name for a component matches the description. 0 means no match. */
 function scorePhrase(text: string[], textSet: Set<string>, phrase: string[]): number {
@@ -62,19 +66,31 @@ export function matchComponent(text: string, components: readonly Component[]): 
   const wordSet = new Set(words);
   const scored = components
     .map((component) => {
-      const names = [component.name, component.id, ...(component.aliases ?? [])];
-      const score = Math.max(...names.map((name) => scorePhrase(words, wordSet, tokens(name))));
-      const exact = names.some((name) => contains(words, tokens(name)));
-      return { id: component.id, score, exact };
+      const names = [component.name, component.id, ...(component.aliases ?? [])].map(tokens);
+      const score = Math.max(...names.map((name) => scorePhrase(words, wordSet, name)));
+      // The longest name of this component that appears word for word, as a span of the text.
+      const span = names
+        .map((name) => ({ start: indexOfPhrase(words, name), length: name.length }))
+        .filter((s) => s.start >= 0)
+        .sort((a, b) => b.length - a.length)[0];
+      return { id: component.id, score, span };
     })
     .filter((c) => c.score > 0)
     .sort((a, b) => b.score - a.score);
 
   const [best, second] = scored;
   if (!best) return { componentId: null, confidence: 0 };
+  // "the wheel encoder on the front-left motor" names two parts outright. The longer name must not
+  // win by default, so the engineer chooses. A name inside a longer one ("arm" in "arm controller")
+  // is the same mention, not a second part.
+  const named = scored.filter((c) => c.span);
+  const separate = named.filter(
+    (c) => !named.some((o) => o !== c && o.span!.length > c.span!.length && o.span!.start <= c.span!.start && o.span!.start + o.span!.length >= c.span!.start + c.span!.length),
+  );
+  if (separate.length > 1) return { componentId: null, confidence: 0.2 };
   // Two parts fit equally well ("the motor"): do not guess.
   if (second && second.score === best.score) return { componentId: null, confidence: 0.2 };
-  return { componentId: best.id, confidence: best.exact ? 0.9 : 0.6 };
+  return { componentId: best.id, confidence: best.span ? 0.9 : 0.6 };
 }
 
 export function matchChangeType(text: string): ChangeType | null {
@@ -114,7 +130,8 @@ export function buildDraft(
     ...(options.engineerId ? { engineerId: options.engineerId } : {}),
     source: options.source ?? "typed",
     transcript: text.trim(),
-    confidence: selected ? 1 : component ? fields.confidence : 0,
+    // If the words clearly name a different part than the selection, keep the selection but ask the engineer to check.
+    confidence: selected ? (fields.componentId && fields.componentId !== selected.id && fields.confidence >= 0.6 ? 0.5 : 1) : component ? fields.confidence : 0,
     parser: fields.parser,
   };
 }

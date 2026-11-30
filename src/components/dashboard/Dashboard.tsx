@@ -67,7 +67,7 @@ export function DashboardWorkspace({
   const [drafting, setDrafting] = useState(false);
   const [draftPreview, setDraftPreview] = useState<string[] | null>(null);
   const [captureReset, setCaptureReset] = useState(0);
-  const [laterDraftId, setLaterDraftId] = useState<string | null>(null);
+  const [laterDraftIds, setLaterDraftIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (state || loading) return;
@@ -111,8 +111,8 @@ export function DashboardWorkspace({
   const simActive = simSelection.componentIds.length > 0;
 
   // Telemetry drafts live in project state, so every engineer sees the same pending card.
-  const pendingDraft = state?.pendingDrafts?.[0] ?? null;
-  const reviewDraft = draft ?? (pendingDraft && pendingDraft.id !== laterDraftId ? pendingDraft : null);
+  const pendingDrafts = state?.pendingDrafts ?? [];
+  const reviewDraft = draft ?? pendingDrafts.find((d) => !laterDraftIds.includes(d.id ?? "")) ?? null;
 
   // Highlight priority: hypothetical preview, then a chosen commit, then live propagation, then a system filter.
   const highlight = useMemo((): { ids: string[]; label: string; tone: "sim" | "commit" | "live" | "system" | null } => {
@@ -462,16 +462,16 @@ export function DashboardWorkspace({
                   onConfirm={(confirmed) => void confirmDraft(reviewDraft, confirmed)}
                   onCancel={reviewDraft.id ? () => dismissPending(reviewDraft) : cancelDraft}
                   cancelLabel={reviewDraft.id ? "Dismiss" : "Cancel"}
-                  onLater={reviewDraft.id ? () => setLaterDraftId(reviewDraft.id!) : undefined}
+                  onLater={reviewDraft.id ? () => setLaterDraftIds((ids) => [...ids, reviewDraft.id!]) : undefined}
                 />
               ) : (
-                pendingDraft && (
+                pendingDrafts.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setLaterDraftId(null)}
+                    onClick={() => setLaterDraftIds([])}
                     className="flex h-7 items-center gap-1.5 rounded-[6px] border border-dashed border-sim/50 bg-raised px-2.5 text-[12px] text-sim shadow-[0_8px_24px_rgba(0,0,0,0.4)] hover:bg-hover"
                   >
-                    {plural(state.pendingDrafts?.length ?? 0, "reported change")} waiting · Review
+                    {plural(pendingDrafts.length, "reported change")} waiting · Review
                   </button>
                 )
               )}

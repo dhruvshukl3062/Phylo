@@ -50,11 +50,19 @@ export function recordTelemetry(state: ProjectState, report: TelemetryReport, co
     ...(firmware && device.firmwareVersion === undefined ? { firmwareVersion: firmware } : {}),
     ...(serial && device.serial === undefined ? { serial } : {}),
   };
+  // Each field is judged on its own. A report that omits a field says nothing about it, so a
+  // difference already pending for that field carries over instead of being withdrawn.
+  const prior = existing[existing.length - 1]?.detected;
+  const compare = (reported: string | undefined, recorded: string | undefined, carried: { from: string; to: string } | undefined) => {
+    if (!reported) return carried;
+    return recorded !== undefined && recorded !== reported ? { from: recorded, to: reported } : undefined;
+  };
+  const firmwareChange = compare(firmware, device.firmwareVersion, prior?.firmware);
+  const serialChange = compare(serial, device.serial, prior?.serial);
   const detected: DetectedChange = {
     deviceId: report.deviceId.trim(),
-    ...(firmware && device.firmwareVersion !== undefined && device.firmwareVersion !== firmware
-      ? { firmware: { from: device.firmwareVersion, to: firmware } } : {}),
-    ...(serial && device.serial !== undefined && device.serial !== serial ? { serial: { from: device.serial, to: serial } } : {}),
+    ...(firmwareChange ? { firmware: firmwareChange } : {}),
+    ...(serialChange ? { serial: serialChange } : {}),
   };
   const differs = detected.firmware !== undefined || detected.serial !== undefined;
   const hasBaseline = Object.keys(baseline).length > 0;
@@ -75,7 +83,10 @@ export function recordTelemetry(state: ProjectState, report: TelemetryReport, co
   }
 
   const already = existing.find((draft) => sameDetection(draft.detected, detected));
-  if (already && existing.length === 1 && !hasBaseline) return { state, outcome: "already-pending", draft: already };
+  if (already && existing.length === 1) {
+    // Same difference as before: keep the draft (and its id) even if this report also set a baseline.
+    return hasBaseline ? { state: next(pending), outcome: "already-pending", draft: already } : { state, outcome: "already-pending", draft: already };
+  }
 
   assertCreationContext(state, context);
   if (pending.some((draft) => draft.id === context.id)) {

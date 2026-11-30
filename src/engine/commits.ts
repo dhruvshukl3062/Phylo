@@ -31,6 +31,10 @@ export function applyCommit(
       throw new EngineValidationError("DRAFT_MISMATCH", "The commit must change the component the draft was raised for.");
     }
   }
+  // A firmware commit is one raised by device telemetry. Without the draft it would claim evidence it does not have.
+  if (request.source === "firmware" && !draft) {
+    throw new EngineValidationError("INVALID_SOURCE", "Source \"firmware\" requires the pending telemetry draft it confirms (draftId).");
+  }
   const impact = getAffectedNodes(state, changedIds);
   const beforeVersions = captureComponentVersions(state, changedIds);
   const afterVersions = Object.fromEntries(
@@ -45,7 +49,7 @@ export function applyCommit(
     author: { ...author },
     message: request.message,
     ...(request.reason !== undefined ? { reason: request.reason } : {}),
-    ...(request.source !== undefined ? { source: request.source } : {}),
+    ...(draft ? { source: "firmware" as const } : request.source !== undefined ? { source: request.source } : {}),
     ...(request.transcript !== undefined ? { transcript: request.transcript } : {}),
     timestamp: context.timestamp,
     changes: request.changes.map((change) => ({ ...change })),
