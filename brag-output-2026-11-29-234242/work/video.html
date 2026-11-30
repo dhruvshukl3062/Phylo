@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Phylo — 20 s cut</title>
+<title>Phylo — launch cut</title>
 <style>
   @font-face { font-family: "Geist"; src: url("fonts/Geist-latin.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
   @font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-latin.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
@@ -38,14 +38,13 @@
   #caption { left: 0; width: 1920px; top: 922px; text-align: center; font-size: 70px; line-height: 1.1; font-weight: 600; letter-spacing: -.024em; white-space: nowrap; text-shadow: 0 2px 24px rgba(0,0,0,.6); }
   #caption .line, #caption .first, #caption .grow { display: inline-block; }
 
-  /* Hook */
-  #hook { inset: 0; background: radial-gradient(1200px 700px at 50% 46%, #17191d 0%, var(--ink) 70%); }
-  #hook .grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 96px 96px; background-position: center; -webkit-mask-image: radial-gradient(900px 560px at 50% 46%, #000 0%, transparent 100%); }
-  #hook .l1, #hook .l2 { position: absolute; left: 0; width: 1920px; text-align: center; white-space: nowrap; font-weight: 650; letter-spacing: -.035em; font-size: 140px; line-height: 1; }
-  #hook .l1 { top: 322px; }
-  #hook .l1 .badge { display: inline-grid; place-items: center; width: 112px; height: 112px; margin-right: 30px; border-radius: 50%; background: rgba(74,222,128,.14); border: 3px solid rgba(74,222,128,.55); vertical-align: -14px; }
-  #hook .l1 .ok { color: var(--ok); }
-  #hook .l2 { top: 540px; color: var(--bad); }
+  /* Hook: the title card from the 10-second trial (brag-output/work/video.html), same type,
+     colours and placement */
+  #hook { inset: 0; background: #0a0b0d; color: #e6e8eb; font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-feature-settings: "cv11", "ss01", "tnum"; }
+  #hook .l1, #hook .l2 { position: absolute; left: 160px; white-space: nowrap; font-weight: 600; letter-spacing: -.02em; font-size: 104px; line-height: 1.05; }
+  #hook .l1 { top: 420px; }
+  #hook .l2 { top: 560px; color: #8b929c; }
+  #hook .l2 em { font-style: normal; color: #e6e8eb; }
 
   /* Voice */
   #key { left: 0; width: 1920px; top: 232px; display: flex; justify-content: center; align-items: center; gap: 24px; font-size: 32px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
@@ -116,9 +115,8 @@
   <div id="caption"></div>
 
   <div id="hook">
-    <div class="grid"></div>
-    <div class="l1"><span class="badge"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>Test <span class="ok">passed.</span></div>
-    <div class="l2">On hardware that changed.</div>
+    <div class="l1">Software has Git.</div>
+    <div class="l2">Hardware has <em>“Who changed this?”</em></div>
   </div>
 
   <div id="outro">
@@ -215,19 +213,21 @@ function cameraAt(t) {
     const [lx, ly, lw, lh] = R["twin.label"];
     const [mx, my] = R["twin.motor"];
     const focus = { cx: (lx + lw / 2 + mx) / 2 - 24, cy: (ly + lh / 2 + my) / 2 + 6, fy: 470 };
+    const [a, b] = CUTS.twin;
     return track(t, [
-      { t: 3.0, ...focus, w: 660 },
-      { t: 3.3, ...focus, w: 618, ease: easeOut },
-      { t: 4.0, ...focus, w: 590, ease: linear },
+      { t: a, ...focus, w: 660 },
+      { t: a + 0.3, ...focus, w: 618, ease: easeOut },
+      { t: b, ...focus, w: 590, ease: linear },
     ]);
   }
   const bar = R["flow.bar"];
   const barY = bar[1] + bar[3] / 2;
   if (inCut(t, "voice")) {
+    const [a, b] = CUTS.voice;
     return track(t, [
-      { t: 4.0, cx: 508, cy: barY, w: 664, fy: 972 },
-      { t: 4.3, cx: 504, cy: barY, w: 646, fy: 972, ease: easeOut },
-      { t: 7.5, cx: 498, cy: barY, w: 612, fy: 972, ease: linear },
+      { t: a, cx: 508, cy: barY, w: 664, fy: 972 },
+      { t: a + 0.3, cx: 504, cy: barY, w: 646, fy: 972, ease: easeOut },
+      { t: b, cx: 498, cy: barY, w: 612, fy: 972, ease: linear },
     ]);
   }
   const card = R["flow.card"];
@@ -238,25 +238,28 @@ function cameraAt(t) {
     // Opens already punched in: the selects, the reason, the violet impact box, Confirm and the
     // capture bar fill the frame at a size a phone can read.
     const c = { cx: card[0] + card[2] / 2 + 8, cy: 562, fy: 540 };
+    const [a, b] = CUTS.confirm;
     return track(t, [
-      { t: 7.5, ...c, w: 640 },
-      { t: 7.85, ...c, w: 600, ease: easeOut },
-      { t: 9.0, ...c, w: 584, ease: linear },
+      { t: a, ...c, w: 640 },
+      { t: a + 0.35, ...c, w: 600, ease: easeOut },
+      { t: b, ...c, w: 584, ease: linear },
     ]);
   }
   if (inCut(t, "strip")) {
+    const [a, b] = CUTS.strip;
     return track(t, [
-      { t: 9.0, ...stripCam, w: 520 },
-      { t: 9.3, ...stripCam, w: 500, ease: easeOut },
-      { t: 10.5, ...stripCam, w: 482, ease: linear },
+      { t: a, ...stripCam, w: 520 },
+      { t: a + 0.3, ...stripCam, w: 500, ease: easeOut },
+      { t: b, ...stripCam, w: 482, ease: linear },
     ]);
   }
   if (inCut(t, "graph")) {
     const g = { cx: 1023, cy: 359, fy: 486 };
+    const [a, b] = CUTS.graph;
     return track(t, [
-      { t: 10.5, ...stripCam, w: 482 },
-      { t: 10.77, ...g, w: 512, ease: easeOutQuint },
-      { t: 12.5, ...g, w: 484, ease: linear },
+      { t: a, ...stripCam, w: 482 },
+      { t: a + 0.27, ...g, w: 512, ease: easeOutQuint },
+      { t: b, ...g, w: 484, ease: linear },
     ]);
   }
   return { cx: 640, cy: 360, w: 1280, fy: 540 };
@@ -329,7 +332,7 @@ window.seek = async function seek(t) {
 
   // Rings in app space
   ring($("ringLabel"), R["twin.label"], "#9dc7fc", cut === "twin" ? t : -1, E.twinHover - 0.02, { pad: 2 });
-  ring($("ringImpact"), R["flow.card.impact"], "#a78bfa", cut === "confirm" ? t : -1, 7.72, { pad: 2, hold: 1 });
+  ring($("ringImpact"), R["flow.card.impact"], "#a78bfa", cut === "confirm" ? t : -1, CUTS.confirm[0] + 0.22, { pad: 2, hold: 1 });
   ring($("ringStale"), R["flow.strip.stale.after"].map((v, i) => (i === 0 ? v + 4 : i === 2 ? v - 8 : i === 1 ? v + 5 : v - 10)), "#f5b942", cut === "strip" ? t : -1, E.stale, { pad: 0, hold: 1 });
   const graphT = cut === "graph" ? t : -1;
   ring($("ringNode1"), R["flow.node.drivetrain-calibration"], "#f5b942", graphT, E.graphStale[0], { pad: 1, hold: 1 });
@@ -389,21 +392,14 @@ window.seek = async function seek(t) {
   }
 
   // Hook. Frame 0 already shows the first line: it is the first thing a loop or a cover shows.
+  // The second line rises in on the beat, as it does in the 10-second trial.
   const hookOn = inCut(t, "hook");
   show($("hook"), hookOn);
   if (hookOn) {
-    const l1 = $("hook").querySelector(".l1");
     const l2 = $("hook").querySelector(".l2");
-    const p1 = easeOut(prog(t, 0, 0.16));
-    const p2 = easeOut(prog(t, E.hookWrong, E.hookWrong + 0.12));
-    const shake = t >= E.hookWrong ? Math.sin((t - E.hookWrong) * 90) * 7 * (1 - prog(t, E.hookWrong, E.hookWrong + 0.22)) : 0;
-    l1.style.transform = `translate(${shake}px, ${lerp(0, -8, p2)}px) scale(${lerp(1.07, 1, p1)})`;
+    const p2 = easeOut(prog(t, E.hookWrong, E.hookWrong + 0.35));
     l2.style.opacity = String(p2);
-    l2.style.transform = `scale(${lerp(1.2, 1, p2)})`;
-    // The green drains out of "passed" once the second line lands.
-    const sour = prog(t, E.hookWrong + 0.05, E.hookWrong + 0.4);
-    l1.querySelector(".ok").style.color = `color-mix(in oklab, #4ade80 ${Math.round((1 - sour * 0.72) * 100)}%, #71717a)`;
-    l1.querySelector(".badge").style.opacity = String(1 - sour * 0.6);
+    l2.style.transform = `translateY(${(1 - p2) * 24}px)`;
   }
 
   // Voice: the spoken sentence, large, arriving with the real transcript in the bar below it

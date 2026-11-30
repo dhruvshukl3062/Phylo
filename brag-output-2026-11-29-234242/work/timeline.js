@@ -1,30 +1,37 @@
 // The edit decision list. Shared by video.html (picture) and tools/events.mjs (sound),
 // so a sound can never drift from the frame it belongs to.
 //
-// This is the re-cut that follows judge_out/REPORT.md: the test is shown running before the
-// swap, the payoff holds for 5.5 s, and the logo is short.
+// This is the 27 s cut: the judge's re-cut (judge_out/REPORT.md) with every caption held longer
+// and the title card from the 10-second trial as the hook. Durations live only in this file:
+// the picture, the sound, the renderer and the encoder all read them from here.
 //
 // 120 BPM: one beat is 0.5 s = 15 frames. Every cut is on a beat.
 export const FPS = 30;
-export const DURATION = 20;
+export const DURATION = 27;
 export const BEAT = 0.5;
 
 export const CUTS = {
-  hook: [0, 1.5], //      "Test passed." / "On hardware that changed."
-  running: [1.5, 3], //   the rig's test in progress, in the terminal and in Phylo
-  twin: [3, 4], //        pointer on the motor: "Front-left motor v1"
-  voice: [4, 7.5], //     the spoken change, word by word
-  confirm: [7.5, 9], //   draft card at the punch-in: "2 tests will go stale", Confirm
-  strip: [9, 10.5], //    100% -> 80%, 2 Stale
-  graph: [10.5, 12.5], // the two downstream tests turn stale
-  caught: [12.5, 18.5], // rig reports PASSED, then Phylo's Conflict row; logo lockup from 16.5
-  outro: [18.5, 20], //   logo
+  hook: [0, 3], //        "Software has Git." / "Hardware has “Who changed this?”"
+  running: [3, 5.5], //   the rig's test in progress, in the terminal and in Phylo
+  twin: [5.5, 7], //      pointer on the motor: "Front-left motor v1"
+  voice: [7, 11.5], //    the spoken change, word by word, then held complete
+  confirm: [11.5, 13.5], // draft card at the punch-in: "2 tests will go stale", Confirm
+  strip: [13.5, 15.5], // 100% -> 80%, 2 Stale
+  graph: [15.5, 18], //   the two downstream tests turn stale
+  caught: [18, 25], //    rig reports PASSED, then Phylo's Conflict row; logo lockup from 23
+  outro: [25, 27], //     logo
 };
 
+/** The hook's second line lands here (a beat). */
+export const HOOK_LINE2_AT = 1;
+/** The status bar sits at 100% for this long before it drops. */
+export const STALE_AFTER = 0.5;
+/** The rig's PASSED line is alone on screen for this long before Phylo flags it. */
+export const FLAG_AFTER = 1;
 /** When the logo lockup joins the payoff shot. */
-export const LOCKUP_AT = 16.5;
+export const LOCKUP_AT = 23;
 /** The frame to use as the cover: the payoff with the lockup in. */
-export const COVER_AT = 17.5;
+export const COVER_AT = 24;
 
 export const SENTENCE = "I replaced the front left motor because the bearings were damaged";
 
@@ -46,15 +53,15 @@ export function buildTimeline(meta) {
     twin: mark("twin", "hover") - 5,
     // The key is already held; the first word arrives 0.2 s in.
     voice: mark("flow", "word0") - fr(0.2),
-    // Confirm is clicked four frames before the cut at 9.0 s.
+    // Confirm is clicked four frames before the cut ends.
     confirm: mark("flow", "click") - (fr(CUTS.confirm[1] - CUTS.confirm[0]) - 4),
-    // 100% -> 80% lands on the beat at 9.5 s.
-    strip: landed - fr(9.5 - CUTS.strip[0]),
+    // 100% -> 80% lands on the beat half a second into the cut.
+    strip: landed - fr(STALE_AFTER),
     // The app steps its propagation every 315 ms; picking it up here puts the first test's
-    // change to Stale on the beat at 11.0 s.
+    // change to Stale on the beat half a second into the cut.
     graph: landed + 5,
-    // The Verification row flips to "Conflict" on the beat at 13.0 s.
-    caught: mark("catch", "conflict") - fr(13 - CUTS.caught[0]),
+    // The Verification row flips to "Conflict" on the beat one second into the cut.
+    caught: mark("catch", "conflict") - fr(FLAG_AFTER),
   };
   for (const [cut, f] of Object.entries(start)) if (f < 0) throw new Error(`${cut} needs ${-f} more frames of pre-roll`);
 
@@ -65,14 +72,18 @@ export function buildTimeline(meta) {
 
   const words = SENTENCE.split(" ").map((word, i) => ({ word, t: at("voice", mark("flow", `word${i}`)) }));
 
+  // The voice cut outlasts the take: it holds on the last frame with the key still down, so the
+  // finished sentence stays up to be read.
+  const voiceLast = mark("flow", "keyup") - 1;
+
   const events = {
     hookPass: 0,
-    hookWrong: 0.5,
+    hookWrong: HOOK_LINE2_AT,
     running: CUTS.running[0],
     twinHover: at("twin", mark("twin", "hover")),
     keydown: at("voice", mark("flow", "keydown")), // before the cut: the key is held when it opens
     words,
-    keyup: at("voice", mark("flow", "keyup")), //   after the cut: still held when it closes
+    keyup: Math.max(CUTS.voice[1], at("voice", mark("flow", "keyup"))), // still held when the cut closes
     click: at("confirm", mark("flow", "click")),
     stale: at("strip", landed),
     graphStale: [at("graph", landed + 20), at("graph", landed + 30)],
@@ -90,7 +101,7 @@ export function buildTimeline(meta) {
         const clip = clipOf[cut];
         // The confirm cut holds on the click: the card closes a frame later, and the next cut
         // replays the commit from the status bar, so the card must not blink away first.
-        const last = cut === "confirm" ? landed - 1 : meta.clips[clip].frames - 1;
+        const last = cut === "confirm" ? landed - 1 : cut === "voice" ? voiceLast : meta.clips[clip].frames - 1;
         const frame = Math.min(last, start[cut] + Math.round((t - a) * FPS));
         return { cut, clip, frame, mouse: meta.clips[clip].mouse[frame] };
       }

@@ -1,4 +1,4 @@
-"""Soundtrack for the Phylo 20 s cut: music and UI sounds written as one piece.
+"""Soundtrack for the Phylo launch cut: music and UI sounds written as one piece.
 
 120 BPM, A minor, 48 kHz stereo. Every part sits on one beat grid counted from frame 0, and the
 UI sounds are pitched from the same scale and sent to the same reverb as the music.
@@ -8,16 +8,16 @@ UI sounds are pitched from the same scale and sent to the same reverb as the mus
 Reads ../events.json (from events.mjs). Writes ../audio/music.wav, ../audio/sfx.wav and
 ../audio/mix.wav. The stems are kept so the music can be swapped without losing the UI sounds.
 
-Shape (follows the re-cut):
-  0.0   hook: the "pass" chime, then the low "wrong" hit
-  1.5   a test is running: a light pulse with a ticking hat
-  3.0   the swap: full groove
-  4.0   the engineer talks: drums thin out, one soft note per word
-  7.5   draft card, 9.0 status bar, 10.5 graph: full groove
-  12.5  the rig reports PASS: everything stops for the chime
-  13.0  Phylo flags it: the "wrong" hit again, then tension on E
-  16.5  the logo joins: resolves to A minor
-  18.5  outro: one chord rings out
+Shape (times are for the 27 s cut; they all come from ../events.json):
+  0.0   title: the "pass" chime on the first line, the low "wrong" hit on the second at 1.0
+  3.0   a test is running: a light pulse with a ticking hat
+  5.5   the swap: full groove
+  7.0   the engineer talks: drums thin out, one soft note per word
+  11.5  draft card, 13.5 status bar, 15.5 graph: full groove
+  18.0  the rig reports PASS: everything stops for the chime
+  19.0  Phylo flags it: the "wrong" hit again, then tension on E
+  23.0  the logo joins: resolves to A minor
+  25.0  outro: one chord rings out
 """
 import json
 import os
@@ -200,8 +200,8 @@ CHORDS = [
     (C["voice"] + 2, C["confirm"], 43, (50, 55, 59), (67, 71, 74, 79)),       # G
     (C["confirm"], C["strip"], 45, (57, 60, 64), (69, 72, 76, 81)),           # Am  draft card
     (C["strip"], C["graph"], 41, (53, 57, 60), (69, 72, 77, 81)),             # F   status bar
-    (C["graph"], C["graph"] + 1, 38, (50, 53, 57), (69, 74, 77, 81)),         # Dm  graph
-    (C["graph"] + 1, C["caught"], 40, (52, 56, 59), (64, 68, 71, 76)),        # E
+    (C["graph"], C["caught"] - 1, 38, (50, 53, 57), (69, 74, 77, 81)),        # Dm  graph
+    (C["caught"] - 1, C["caught"], 40, (52, 56, 59), (64, 68, 71, 76)),       # E
     (C["caught"], FLAG + 1.0, 40, (52, 57, 59), (64, 69, 71, 76)),            # Esus  PASS, then the flag
     (FLAG + 1.0, LOCK, 40, (52, 56, 59), (64, 68, 71, 76)),                   # E   tension under the conflict
     (LOCK, C["outro"], 45, (57, 60, 64), (69, 72, 76, 81)),                   # Am  the logo joins
@@ -252,8 +252,10 @@ for a, b, kind in SECTIONS:
         k += 1
         t = round(t + BEAT, 6)
 
-# Heartbeats: under the hook's second line, and in the silence after the flag.
-for t in (1.0, FLAG + 0.5):
+# Heartbeats: under the title's second line (up to the riser into the first cut), and in the
+# silence after the flag.
+WRONG = E["hookWrong"]
+for t in [round(x, 6) for x in np.arange(WRONG + BEAT, C["running"] - 0.75 - 1e-9, BEAT)] + [FLAG + 0.5]:
     place(drums, kick(soft=True), t, 0.6)
     kick_times.append(t)
 
@@ -269,7 +271,7 @@ for a, b, _, voicing, _ in CHORDS:
     tone = 1100 if quiet else 1800
     place(keys, pad(voicing, b - a + 0.25, tone), a, 0.38, -0.25)
     place(keys, pad([n + 12 for n in voicing[:2]], b - a + 0.25, tone), a, 0.2, 0.3)
-place(keys, pad((45, 52), 1.1, 500), 0.5, 0.22)  # low drone under the hook's second line
+place(keys, pad((45, 52), C["running"] - WRONG + 0.1, 500), WRONG, 0.22)  # low drone under the title's second line
 
 # Arp: sixteenths in the full sections; an octave up once the change has landed.
 order = [0, 1, 2, 3, 2, 1, 3, 1]
@@ -327,8 +329,8 @@ def wrong_hit(t0, gain=1.0):
     place(sfx_air, filt(thud(), "high", 200), t0, 0.12 * gain)
 
 
-pass_chime(E["hookPass"])          # "Test passed."
-wrong_hit(E["hookWrong"])          # "On hardware that changed."
+pass_chime(E["hookPass"])          # "Software has Git."
+wrong_hit(WRONG)                   # "Hardware has “Who changed this?”"
 t_hover = grid(E["twinHover"])     # the label "Front-left motor v1"
 place(sfx, bell(88, 0.5, 0.16), t_hover, 0.13, 0.3)
 place(sfx_air, bell(88, 0.5, 0.16), t_hover, 0.1, 0.3)

@@ -1,6 +1,6 @@
 // Renders video.html frame by frame. Every frame is a pure function of time (window.seek).
 //
-//   node render.mjs                      all 600 frames -> ../frames/%04d.png
+//   node render.mjs                      every frame     -> ../frames/%04d.png
 //   node render.mjs --stills 1.5,3.6     check stills    -> ../stills/t-<time>.jpg
 //   node render.mjs --footage footage-preview   use the low-res preview footage
 import { chromium } from "playwright";
@@ -8,13 +8,12 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { DURATION, FPS } from "../timeline.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 const args = process.argv.slice(2);
 const arg = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const FPS = 30;
-const DURATION = 20;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2" };
 
 // A static server for work/, bound to localhost: module scripts and fetch do not work from file://.

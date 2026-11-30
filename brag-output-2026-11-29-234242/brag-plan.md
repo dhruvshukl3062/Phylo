@@ -1,7 +1,8 @@
-# Phylo — 20-second launch cut for X (brag-slim), re-cut after the judge's report
+# Phylo — 27-second launch cut for X (brag-slim)
 
-This is the second cut. It implements `judge_out/REPORT.md`; the first cut is in git history
-(commit `3f1d7d2`).
+This is the third cut. It is the second cut (the re-cut after `judge_out/REPORT.md`, commit
+`66051de`) made longer: every caption stays up longer, and the hook is now the title card from
+the 10-second trial (`../brag-output/`). The first cut is commit `3f1d7d2`.
 
 **The one idea.** A passing test can be out of date: the hardware changed while it ran.
 
@@ -16,65 +17,74 @@ contradiction: the rig says PASS, Phylo says retest. The shot that sets the test
 shot that pays it off share one layout, so the row turning from blue "Running" to red
 "Conflict" is the story.
 
-**Hook (0–1.5 s).** "Test passed." in the product's green, then "On hardware that changed." in
-its red. Frame 0 already shows the first line, so a loop or a first-frame cover is never blank.
+**Hook (0–3 s).** The 10-second trial's title card, in the same type, colours and placement:
+"Software has Git." and, a beat later at 1.0 s, "Hardware has “Who changed this?”". Frame 0
+already shows the first line, so a loop or a first-frame cover is never blank (the trial faded
+it in from black).
 
-**Punchline (12.5–18.5 s).** The rig's terminal prints PASSED; half a second later Phylo's
+**Punchline (18–25 s).** The rig's terminal prints PASSED; one second later Phylo's
 Verification row turns to "Conflict · Passed on r0 · hardware now r1 · retest". It holds for
-5.5 s and the logo lockup joins it at 16.5 s.
+6 s and the logo lockup joins it at 23 s.
 
-**Tone.** Fast and plain. Four captions, each up at least 0.3 s per word. Flashy through camera
+**Tone.** Plain, and paced for someone scrolling: the captions are up 3.9 s, 4.0 s and 6.0 s
+(2.4 s, 3.0 s and 5.5 s in the second cut), the spoken sentence stays complete for 1.4 s
+(0.4 s before), and the closing tagline for 1.6 s (1.1 s before). Flashy through camera
 moves on real UI, not through effects.
 
-**Format.** Landscape 1920×1080, 30 fps, 20.0 s, 600 frames. No poster frame is baked in.
-`brag.jpg` is the cover to upload: the payoff frame at 17.5 s.
+**Format.** Landscape 1920×1080, 30 fps, 27.0 s, 810 frames. No poster frame is baked in.
+`brag.jpg` is the cover to upload: the payoff frame at 24 s.
 
 **Visual identity.** The app's own tokens from `src/app/globals.css`: bg `#101113`,
 panel `#18191c`, raised `#202226`, line `#2b2d31`, fg `#ededef`, muted `#a1a1aa`,
 accent `#7ca8f8`, ok `#4ade80`, warn `#f5b942`, bad `#f87171`, sim (violet) `#a78bfa`.
 Type is the app's Geist and Geist Mono, taken from the running app. The logo is the app's
-`PhyloMark`.
+`PhyloMark`. The title card alone keeps the trial's look: `#0a0b0d` background, `#e6e8eb` and
+`#8b929c` text, the system sans at 104 px, left-aligned.
 
 **Music.** 120 BPM, A minor, synthesised for this cut (`work/tools/music.py`). One beat is
-0.5 s (15 frames) and every cut lands on a beat. The "pass" chime and the low "wrong" hit from
-the hook return at 12.5 s and 13.0 s, when the rig reports PASS and Phylo flags it; everything
+0.5 s (15 frames) and every cut lands on a beat. The chime and the low hit under the title's
+two lines return at 18.0 s and 19.0 s, when the rig reports PASS and Phylo flags it; everything
 else stops for that chime. Tension sits on E under the conflict and resolves to A minor when
-the logo joins at 16.5 s.
+the logo joins at 23 s.
 
 ## Cut list
 
-| Cut | Time (s) | Beats | On screen | Caption |
+| Cut | Time (s) | Was (s) | On screen | Caption |
 |---|---|---|---|---|
-| 1 Hook | 0.0–1.5 | 1–3 | Type on the app background | **Test passed.** / **On hardware that changed.** |
-| 2 A test is running | 1.5–3.0 | 4–6 | The rig's terminal (`started "Drivetrain calibration" … on r0`, `running for 20s…`) above Phylo's Verification row: Running · Drivetrain calibration | **Mid-test, someone swaps a motor.** |
-| 3 The motor | 3.0–4.0 | 7–8 | 3D twin, pointer lands on the motor, the app's label reads "Front-left motor v1" | (same caption holds) |
-| 4 Voice | 4.0–7.5 | 9–15 | Capture bar, key already held, mic red, the live transcript fills in word by word | "I replaced the front left motor because the bearings were damaged." |
-| 5 Confirm | 7.5–9.0 | 16–18 | Draft card, opening at the punch-in: Front-left motor · Replaced · v1 → v2, the reason, the violet box "2 tests will go stale". Confirm is clicked at 8.87 s | none |
-| 6 Status | 9.0–10.5 | 19–21 | Status bar: 100% · 10/10 valid for half a second, then 80% · 8/10 valid, 2 Stale on the beat at 9.5 s | **Two passing tests go stale.** |
-| 7 Graph | 10.5–12.5 | 22–25 | Dependency graph, Impact view: the two downstream tests turn from Valid to Stale (first on the beat at 11.0 s) | (same caption holds) |
-| 8 Caught | 12.5–18.5 | 26–37 | Terminal: `reported PASSED, but front-left-motor changed during the run: passed on r0, hardware now r1. Retest required.` On the beat at 13.0 s the Verification row appears: Conflict · Passed on r0 · hardware now r1 · retest. Logo lockup from 16.5 s | **Rig says PASS.** then **Phylo says retest.** |
-| 9 Outro | 18.5–20.0 | 38–40 | Phylo mark and wordmark | Version control for physical engineering. |
+| 1 Hook | 0.0–3.0 | 0.0–1.5 | The trial's title card | **Software has Git.** / **Hardware has “Who changed this?”** (second line at 1.0 s) |
+| 2 A test is running | 3.0–5.5 | 1.5–3.0 | The rig's terminal (`started "Drivetrain calibration" … on r0`, `running for 20s…`) above Phylo's Verification row: Running · Drivetrain calibration | **Mid-test, someone swaps a motor.** |
+| 3 The motor | 5.5–7.0 | 3.0–4.0 | 3D twin, pointer lands on the motor, the app's label reads "Front-left motor v1" | (same caption holds, 3.9 s in all) |
+| 4 Voice | 7.0–11.5 | 4.0–7.5 | Capture bar, key already held, mic red, the live transcript fills in word by word. The sentence is complete at 10.1 s; the last second holds on the take's final frame with the key down | "I replaced the front left motor because the bearings were damaged." |
+| 5 Confirm | 11.5–13.5 | 7.5–9.0 | Draft card, opening at the punch-in: Front-left motor · Replaced · v1 → v2, the reason, the violet box "2 tests will go stale". Confirm is clicked at 13.37 s | none |
+| 6 Status | 13.5–15.5 | 9.0–10.5 | Status bar: 100% · 10/10 valid for half a second, then 80% · 8/10 valid, 2 Stale on the beat at 14.0 s | **Two passing tests go stale.** |
+| 7 Graph | 15.5–18.0 | 10.5–12.5 | Dependency graph, Impact view: the two downstream tests turn from Valid to Stale (first on the beat at 16.0 s) | (same caption holds, 4.0 s in all) |
+| 8 Caught | 18.0–25.0 | 12.5–18.5 | Terminal: `reported PASSED, but front-left-motor changed during the run: passed on r0, hardware now r1. Retest required.` On the beat at 19.0 s the Verification row appears: Conflict · Passed on r0 · hardware now r1 · retest. Logo lockup from 23 s | **Rig says PASS.** then, at 19.0 s, **Phylo says retest.** (6.0 s) |
+| 9 Outro | 25.0–27.0 | 18.5–20.0 | Phylo mark and wordmark | Version control for physical engineering. |
 
-## What changed from the first cut, and why
+The footage is the second cut's: nothing was re-recorded. Each cut simply plays further into
+its take, except the last second of the voice cut, which is a hold.
+
+## What the second cut changed from the first, and why
 
 | Judge's point | What the re-cut does |
 |---|---|
 | The test is never shown running, so "mid-test" is asserted | New cut 2, recorded from the real app with the rig's run in progress |
 | Three seconds on "every part is versioned", plus a second title card | The twin is one second, on the hover only; the logo lockup there is gone |
-| Hook reads as "wrong device" | Red line is now "On hardware that changed.", at the same size as the green line |
+| Hook reads as "wrong device" | Red line became "On hardware that changed." (this cut replaces that hook with the trial's title card) |
 | 0.75 s of empty capture bar | The voice cut opens with the key already held; the first word is 0.2 s in |
 | Waveform implies a recording that is not on the audio track | Waveform removed. The real push-to-talk bar and its transcript stay |
 | Card unreadable on a phone until the punch-in | The confirm cut opens at the punch-in |
 | "100% · 10/10" too brief to register | Hard cut to the status bar at rest, so the before-state is steady for 0.5 s |
 | Terminal text 4–5 px on a phone | Terminal shows only the lines that matter, at 44 px |
 | Corner chapter tags and top-right pill are noise | Removed |
-| Payoff seen only by people who watch 15 s; logo outro is 10% of the runtime | Payoff holds 5.5 s with the logo lockup; outro is 1.5 s; cover is the payoff frame |
-| One-frame poster flash at 0.00 s breaks the loop | No baked poster; frame 0 is "Test passed." |
+| Payoff seen only by people who watch 15 s; logo outro is 10% of the runtime | Payoff holds with the logo lockup (6 s here); the outro is 2 s of 27; cover is the payoff frame |
+| One-frame poster flash at 0.00 s breaks the loop | No baked poster; frame 0 is the title's first line |
 | Audio peaks at 0 dB | Master peak lowered to −2 dBFS before encoding |
 
-Two cut points differ from the judge's table by a quarter of a second (the confirm cut starts
-at 7.5 not 7.25, and the Conflict row appears at 13.0 not 13.25) so that every cut stays on the
-120 BPM beat.
+This cut moves away from two of the judge's points on purpose. It is 27 s, not 20, so the
+payoff now starts at 18 s instead of 12.5 s: fewer scrollers will reach it. And the hook no
+longer sets up "a test passed", so the chime and hit under the title only echo the payoff in
+sound, not in words.
 
 ## Still open: needs a person, not a re-render
 
