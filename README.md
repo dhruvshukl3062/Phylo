@@ -1,8 +1,37 @@
 # Phylo
 
-Version control for physical engineering. Phylo tracks which component changed, who changed
-it and why, and which verification tests that change made stale. A completed test is not
-necessarily a currently valid test.
+**Version control for physical engineering.** Software has Git. Hardware has "Who changed
+this?" Phylo records which component changed, who changed it and why, and marks every
+verification test that depended on it as stale.
+
+[![Watch the 27-second Phylo demo: the rig says PASS, Phylo says retest](brag-output-2026-11-29-234242/brag.jpg)](brag-output-2026-11-29-234242/brag.mp4)
+
+*27 seconds, with sound. Click the image to play it.*
+
+The video is recorded from the running app. A test rig starts a drivetrain calibration, an
+engineer replaces the front-left motor and says so, and two passing tests go stale. The rig
+then reports PASS, and Phylo keeps the result but flags it for retest, because the hardware
+changed during the run. How it was made, and what in it is simulated:
+[brag-plan.md](brag-output-2026-11-29-234242/brag-plan.md).
+
+## What it does
+
+A completed test is not necessarily a currently valid test.
+
+- **Log a change by voice or text.** Phylo drafts a structured engineering commit and writes
+  nothing until an engineer confirms it.
+- **Automatic invalidation.** A dependency graph connects components, subsystems and tests.
+  A change propagates downstream and marks only the affected tests stale.
+- **Conflict detection.** A test that passes on hardware that changed while it ran is kept,
+  and flagged as not valid for the current configuration.
+- **What-if simulations.** See which tests a change would invalidate, and the retest time,
+  without touching project state.
+- **Rigs and devices report in.** Test rigs and device telemetry use the ingestion API. The
+  MCP server in `mcp/` is an optional adapter over the same HTTP API.
+- **Shared history.** Every engineer sees the same project state, graph and commit timeline.
+
+The dependency engine is deterministic. AI reads the engineer's words into a draft; it never
+decides whether a test is valid.
 
 Project context and engineering rules: [AGENTS.md](AGENTS.md). Contracts:
 [docs/API.md](docs/API.md), [docs/ENGINE.md](docs/ENGINE.md). Backend setup:
@@ -45,7 +74,7 @@ Either way the model only fills in the draft. The engine decides what goes stale
 
 ## Demo
 
-The story: Priya's rig starts a calibration on r0. Alex replaces the front-left motor and
+This is the story the video tells, as steps to run yourself. Priya's rig starts a calibration on r0. Alex replaces the front-left motor and
 logs it. Two tests go stale. The rig then reports PASS, and Phylo keeps the result but flags
 it: "Passed on r0 · hardware now r1".
 
