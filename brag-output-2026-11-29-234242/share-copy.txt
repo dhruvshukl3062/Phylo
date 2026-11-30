@@ -1,3 +1,8 @@
-Your test passed. On hardware that changed halfway through.
+Your test passed. Then someone swapped the motor. The result is still green and it's now describing a robot that no longer exists. We built version control for the hardware itself.
 
-Phylo is version control for physical engineering. Say "I replaced the front left motor", confirm the draft, and the two tests downstream go stale. When the rig reports PASS on the old revision, Phylo flags it for retest.
+---
+Alternates (from judge_out/REPORT.md):
+
+"It passed last week" is the most expensive sentence in hardware. Passed on which motor? Phylo logs every physical change and marks the tests that depended on it as stale.
+
+The rig said PASS. The front-left motor was replaced halfway through the run. Phylo keeps the result and flags it for retest, because a pass on old hardware isn't a pass.

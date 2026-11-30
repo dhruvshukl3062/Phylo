@@ -33,65 +33,51 @@
   #flash { background: #fff; }
   .spot { left: 0; width: 1920px; background: rgba(9, 10, 12, .62); }
   #band { left: 0; top: 770px; width: 1920px; height: 310px; background: linear-gradient(to bottom, rgba(9,10,12,0) 0%, rgba(9,10,12,.93) 44%, rgba(9,10,12,.985) 100%); }
-  #topBand { left: 0; top: 0; width: 1920px; height: 190px; background: linear-gradient(to bottom, rgba(9,10,12,.97) 0%, rgba(9,10,12,.93) 48%, rgba(9,10,12,0) 100%); }
   #voiceScrim { left: 0; top: 0; width: 1920px; background: linear-gradient(to bottom, rgba(9,10,12,.95) 0%, rgba(9,10,12,.95) 90%, rgba(9,10,12,0) 100%); }
 
-  /* Chrome that stays up across cuts */
-  #chip { left: 60px; top: 50px; display: flex; align-items: center; gap: 14px; padding: 11px 18px 11px 16px; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; background: rgba(13,14,16,.94); font-size: 22px; letter-spacing: .14em; text-transform: uppercase; color: var(--fg); white-space: nowrap; }
-  #chip b { color: var(--accent); font-weight: 600; }
-  #brand { right: 60px; top: 50px; display: flex; align-items: center; gap: 12px; padding: 9px 16px 9px 12px; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; background: rgba(13,14,16,.94); font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
-
-  #brand .what { display: inline-block; overflow: hidden; white-space: nowrap; margin-left: 4px; padding-left: 16px; border-left: 1px solid rgba(255,255,255,.16); font-size: 22px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
-
-  #caption { left: 0; width: 1920px; top: 930px; text-align: center; font-size: 64px; line-height: 1.1; font-weight: 600; letter-spacing: -.022em; white-space: nowrap; text-shadow: 0 2px 24px rgba(0,0,0,.6); }
-  #caption .dimmed { color: var(--muted); }
+  #caption { left: 0; width: 1920px; top: 922px; text-align: center; font-size: 70px; line-height: 1.1; font-weight: 600; letter-spacing: -.024em; white-space: nowrap; text-shadow: 0 2px 24px rgba(0,0,0,.6); }
   #caption .line, #caption .first, #caption .grow { display: inline-block; }
 
-  /* Cut 1: hook */
+  /* Hook */
   #hook { inset: 0; background: radial-gradient(1200px 700px at 50% 46%, #17191d 0%, var(--ink) 70%); }
   #hook .grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 96px 96px; background-position: center; -webkit-mask-image: radial-gradient(900px 560px at 50% 46%, #000 0%, transparent 100%); }
-  #hook .l1, #hook .l2 { position: absolute; left: 0; width: 1920px; text-align: center; white-space: nowrap; font-weight: 650; letter-spacing: -.035em; }
-  #hook .l1 { top: 300px; font-size: 168px; line-height: 1; }
-  #hook .l1 .badge { display: inline-grid; place-items: center; width: 132px; height: 132px; margin-right: 34px; border-radius: 50%; background: rgba(74,222,128,.14); border: 3px solid rgba(74,222,128,.55); vertical-align: -18px; }
+  #hook .l1, #hook .l2 { position: absolute; left: 0; width: 1920px; text-align: center; white-space: nowrap; font-weight: 650; letter-spacing: -.035em; font-size: 140px; line-height: 1; }
+  #hook .l1 { top: 322px; }
+  #hook .l1 .badge { display: inline-grid; place-items: center; width: 112px; height: 112px; margin-right: 30px; border-radius: 50%; background: rgba(74,222,128,.14); border: 3px solid rgba(74,222,128,.55); vertical-align: -14px; }
   #hook .l1 .ok { color: var(--ok); }
-  #hook .l2 { top: 532px; font-size: 124px; line-height: 1; color: var(--bad); }
+  #hook .l2 { top: 540px; color: var(--bad); }
 
-  /* Cut 2: title */
-  /* Large enough that the gradient reaches zero well inside the box: no visible edge. */
-  #titleScrim { left: 0; top: 330px; width: 1920px; height: 750px; background: radial-gradient(ellipse 1180px 500px at 16% 87%, rgba(9,10,12,.97) 0%, rgba(9,10,12,.95) 50%, rgba(9,10,12,0) 100%); }
-  #title { left: 96px; top: 800px; }
-  #title .row { display: flex; align-items: center; gap: 22px; font-size: 96px; font-weight: 650; letter-spacing: -.035em; line-height: 1; }
-  #title .tag { margin-top: 16px; font-size: 44px; font-weight: 500; letter-spacing: -.015em; color: #d4d4d8; }
-
-  /* Cut 3: voice */
-  #key { left: 0; width: 1920px; top: 196px; display: flex; justify-content: center; align-items: center; gap: 22px; font-size: 26px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
-  #key .cap { display: grid; place-items: center; width: 78px; height: 78px; border-radius: 14px; border: 1.5px solid #3a3d44; background: linear-gradient(#2a2c31, #1d1f23); font-size: 56px; line-height: 1; padding-top: 22px; letter-spacing: 0; color: var(--fg); }
-  #quote { left: 0; width: 1920px; top: 340px; text-align: center; font-size: 82px; line-height: 1.22; font-weight: 600; letter-spacing: -.028em; }
+  /* Voice */
+  #key { left: 0; width: 1920px; top: 232px; display: flex; justify-content: center; align-items: center; gap: 24px; font-size: 32px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  #key .cap { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 15px; border: 1.5px solid #3a3d44; background: linear-gradient(#2a2c31, #1d1f23); font-size: 60px; line-height: 1; padding-top: 24px; letter-spacing: 0; color: var(--fg); }
+  #quote { left: 0; width: 1920px; top: 392px; text-align: center; font-size: 86px; line-height: 1.22; font-weight: 600; letter-spacing: -.028em; }
   #quote span { display: inline-block; white-space: pre; }
   #quote .q { color: var(--accent); }
-  #wave { left: 0; width: 1920px; top: 612px; height: 120px; display: flex; justify-content: center; align-items: center; gap: 9px; }
-  #wave i { display: block; width: 7px; border-radius: 4px; background: var(--bad); }
 
-  /* Cut 7: terminal + lens */
-  #term { left: 190px; top: 132px; width: 1540px; border-radius: 16px; border: 1.5px solid #34373d; background: rgba(12,13,15,.96); box-shadow: 0 30px 80px rgba(0,0,0,.6); overflow: hidden; }
-  #term .bar { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 20px; background: #1b1d21; border-bottom: 1px solid #2b2d31; font-size: 20px; color: var(--faint); }
-  #term .bar i { width: 14px; height: 14px; border-radius: 50%; background: #3a3d44; display: block; }
-  #term .bar span { margin-left: 14px; letter-spacing: .04em; }
-  #term .body { padding: 24px 30px 28px; font-size: 24px; line-height: 1.6; color: #c8c8cf; }
-  #term .line { white-space: pre; height: 39px; }
-  #term .p { color: var(--faint); }
-  #term .cmd { color: var(--fg); }
-  #term .pass { color: #0b1a10; background: var(--ok); font-weight: 700; padding: 1px 9px; border-radius: 5px; }
-  #lens { overflow: hidden; border-radius: 16px; background: var(--panel); }
+  /* The rig's terminal and Phylo's view of the same test, used for the setup and the payoff */
+  #term { left: 110px; top: 178px; width: 1700px; border-radius: 18px; border: 1.5px solid #34373d; background: rgba(12,13,15,.96); box-shadow: 0 30px 80px rgba(0,0,0,.6); overflow: hidden; }
+  #term .bar { display: flex; align-items: center; gap: 11px; height: 54px; padding: 0 22px; background: #1b1d21; border-bottom: 1px solid #2b2d31; font-size: 24px; color: var(--muted); }
+  #term .bar i { width: 15px; height: 15px; border-radius: 50%; background: #3a3d44; display: block; }
+  #term .bar span { margin-left: 14px; letter-spacing: .02em; }
+  #term .body { padding: 26px 36px 30px; font-size: 44px; line-height: 1.5; color: #d4d4d8; }
+  #term .line { white-space: pre; height: 66px; overflow: hidden; }
+  #term .clip { -webkit-mask-image: linear-gradient(to right, #000 86%, transparent 99%); }
+  #term .pass { color: #0b1a10; background: var(--ok); font-weight: 700; padding: 0 12px; border-radius: 7px; }
+  #term .block { display: inline-block; width: 24px; height: 46px; margin-left: 10px; vertical-align: -8px; background: #d4d4d8; }
+  #lens { overflow: hidden; border-radius: 18px; background: var(--panel); }
   #lens img { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
-  #lensRing { border-radius: 18px; border: 3px solid var(--bad); }
-  #lensTag { font-size: 20px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  #lensRing { border-radius: 20px; border: 3px solid var(--bad); }
+  #lensTag { font-size: 28px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 
-  /* Cut 8: outro */
+  /* Logo lockup that joins the payoff shot */
+  #lockup { left: 0; width: 1920px; top: 54px; display: flex; justify-content: center; align-items: center; gap: 20px; font-size: 68px; font-weight: 650; letter-spacing: -.035em; line-height: 1; }
+  #lockup .what { margin-left: 8px; padding-left: 28px; border-left: 2px solid rgba(255,255,255,.2); font-size: 40px; font-weight: 500; letter-spacing: -.012em; color: #d4d4d8; }
+
+  /* Outro */
   #outro { inset: 0; background: radial-gradient(1100px 640px at 50% 48%, #181a1e 0%, var(--ink) 72%); }
   #outro .lock { position: absolute; left: 0; width: 1920px; top: 366px; display: flex; justify-content: center; align-items: center; gap: 40px; }
   #outro .word { font-size: 214px; font-weight: 650; letter-spacing: -.045em; line-height: 1; }
-  #outro .tag { position: absolute; left: 0; width: 1920px; top: 640px; text-align: center; font-size: 52px; font-weight: 500; letter-spacing: -.015em; color: #d4d4d8; }
+  #outro .tag { position: absolute; left: 0; width: 1920px; top: 640px; text-align: center; font-size: 54px; font-weight: 500; letter-spacing: -.015em; color: #d4d4d8; }
 </style>
 </head>
 <body>
@@ -113,34 +99,26 @@
   <div class="spot" id="spotBot"></div>
   <div id="voiceScrim"></div>
   <div id="band"></div>
-  <div id="topBand"></div>
-
-  <div id="titleScrim"></div>
-  <div id="title">
-    <div class="row"><span id="titleMark"></span>Phylo</div>
-    <div class="tag">Version control for physical engineering</div>
-  </div>
 
   <div id="key" class="mono"><span class="cap" id="keyCap">`</span><span id="keyText">hold to talk</span></div>
   <div id="quote"></div>
-  <div id="wave"></div>
 
   <div id="term" class="mono">
-    <div class="bar"><i></i><i></i><i></i><span>priya@rig-01 — drivetrain rig</span></div>
-    <div class="body" id="termBody"></div>
+    <div class="bar"><i></i><i></i><i></i><span id="termTitle"></span></div>
+    <div class="body" id="termRun"></div>
+    <div class="body" id="termPass"></div>
   </div>
   <div id="lensTag" class="mono">Phylo · Verification</div>
   <div id="lens"><img id="lensShot" alt=""></div>
   <div id="lensRing"></div>
+  <div id="lockup"><span id="lockupMark"></span>Phylo<span class="what">Version control for physical engineering</span></div>
 
   <div id="caption"></div>
-  <div id="chip" class="mono"></div>
-  <div id="brand"><span id="brandMark"></span>Phylo<span class="what">Version control for physical engineering</span></div>
 
   <div id="hook">
     <div class="grid"></div>
-    <div class="l1"><span class="badge"><svg width="76" height="76" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>Test <span class="ok">passed.</span></div>
-    <div class="l2">On the wrong hardware.</div>
+    <div class="l1"><span class="badge"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>Test <span class="ok">passed.</span></div>
+    <div class="l2">On hardware that changed.</div>
   </div>
 
   <div id="outro">
@@ -165,8 +143,7 @@ const easeOut = (p) => 1 - Math.pow(1 - p, 3);
 const easeOutQuint = (p) => 1 - Math.pow(1 - p, 5);
 const easeInOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
 const easeOutBack = (p) => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2);
-/** 0 → 1 over `rise` after a, back to 0 over `fall` before b. */
-const env = (t, a, b, rise = 0.22, fall = 0.14) => (t < a || t >= b ? 0 : Math.min(easeOut(prog(t, a, a + rise)), 1 - prog(t, b - fall, b)));
+const linear = (p) => p;
 const inCut = (t, name) => t >= CUTS[name][0] - 1e-6 && t < CUTS[name][1] - 1e-6;
 const show = (el, on) => { el.style.display = on ? "" : "none"; };
 
@@ -180,8 +157,7 @@ function mark(size, drawn = 1) {
     <circle cx="4" cy="14" r="${2.2 * pop(1)}" fill="#f5b942"/>
     <circle cx="14" cy="9" r="${2.2 * pop(2)}" fill="#ededef"/></svg>`;
 }
-$("brandMark").innerHTML = mark(28);
-$("titleMark").innerHTML = mark(84);
+$("lockupMark").innerHTML = mark(62);
 
 // ── static builds ───────────────────────────────────────────────────────
 const words = SENTENCE.split(" ");
@@ -191,11 +167,6 @@ $("quote").innerHTML =
   words.map((w, i) => `${i === LINE_BREAK ? "<br>" : ""}<span data-w="${i}">${w}${i === words.length - 1 ? "." : " "}</span>`).join("") +
   `<span class="q" data-w="${words.length - 1}">”</span>`;
 const quoteSpans = [...$("quote").querySelectorAll("span")];
-const BARS = 34;
-$("wave").innerHTML = "<i></i>".repeat(BARS);
-const bars = [...$("wave").children];
-
-const CHIPS = { twin: ["01", "Digital twin"], voice: ["02", "Voice capture"], confirm: ["03", "Draft + impact preview"], strip: ["04", "Stale propagation"], graph: ["04", "Stale propagation"], caught: ["05", "Mid-test change caught"] };
 
 let TL, META, TERM;
 
@@ -204,31 +175,18 @@ async function init() {
   TERM = await (await fetch("rig-output.json")).json();
   TL = buildTimeline(META);
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  // The rig's real stdout, wrapped where a terminal this wide would wrap it.
-  const WIDTH = 102;
-  const wrap = (line) => {
-    const out = [];
-    let rest = line;
-    while (rest.length > WIDTH) {
-      const cutAt = rest.lastIndexOf(" ", WIDTH);
-      out.push(rest.slice(0, cutAt));
-      rest = rest.slice(cutAt + 1);
-    }
-    out.push(rest);
-    return out;
-  };
-  const hi = (s) => esc(s).replace("PASSED", `<span class="pass">PASSED</span>`);
-  const early = TERM.lines.slice(0, -1).flatMap(wrap);
+  // The terminal shows the rig script's real stdout (tools/rig-output.mjs), large enough to read
+  // on a phone: the two lines it had printed while the test ran, then the line it ended on.
+  $("termTitle").textContent = TERM.command.replace(/ -- .*/, "");
+  const [started, runningLine] = TERM.lines;
+  $("termRun").innerHTML = `<div class="line clip">${esc(started)}</div><div class="line">${esc(runningLine)}<span class="block" id="termBlock"></span></div>`;
   // The verdict line breaks after its colon, so the reason reads as one line.
   const verdict = TERM.lines[TERM.lines.length - 1];
   const colon = verdict.indexOf(": ");
-  const late = colon > 0 ? [verdict.slice(0, colon + 1), ...wrap(verdict.slice(colon + 2))] : wrap(verdict);
-  $("termBody").innerHTML =
-    `<div class="line"><span class="p">$ </span><span class="cmd">${esc(TERM.command)}</span></div>` +
-    early.map((l) => `<div class="line">${esc(l)}</div>`).join("") +
-    late.map((l, i) => `<div class="line" data-late="${i + 1}"${i ? ' data-why="1"' : ""}>${hi(l)}</div>`).join("");
-  await document.fonts.load('600 64px "Geist"');
-  await document.fonts.load('500 27px "Geist Mono"');
+  const hi = (s) => esc(s).replace("PASSED", `<span class="pass">PASSED</span>`);
+  $("termPass").innerHTML = `<div class="line">${hi(verdict.slice(0, colon + 1))}</div><div class="line" id="termWhy">${esc(verdict.slice(colon + 2))}</div>`;
+  await document.fonts.load('600 70px "Geist"');
+  await document.fonts.load('500 44px "Geist Mono"');
   await document.fonts.ready;
 }
 
@@ -245,64 +203,60 @@ function track(t, keys) {
 
 function cameraAt(t) {
   const R = TL.rects;
-  const E = TL.events;
+  if (inCut(t, "running") || inCut(t, "caught")) {
+    // Backdrop only (blurred): a slow push on the Verification page.
+    const [a, b] = inCut(t, "running") ? CUTS.running : CUTS.caught;
+    return track(t, [
+      { t: a, cx: 738, cy: 330, w: 1210, fy: 540 },
+      { t: b, cx: 738, cy: 318, w: 1120, fy: 540, ease: linear },
+    ]);
+  }
   if (inCut(t, "twin")) {
     const [lx, ly, lw, lh] = R["twin.label"];
     const [mx, my] = R["twin.motor"];
-    const focus = { cx: (lx + lw / 2 + mx) / 2 - 24, cy: (ly + lh / 2 + my) / 2 + 6 };
+    const focus = { cx: (lx + lw / 2 + mx) / 2 - 24, cy: (ly + lh / 2 + my) / 2 + 6, fy: 470 };
     return track(t, [
-      { t: 2.0, cx: 738, cy: 412, w: 800, fy: 500 },
-      { t: 2.35, cx: 738, cy: 412, w: 770, fy: 500, ease: easeOut },
-      { t: E.twinHover - 0.25, cx: 752, cy: 410, w: 730, fy: 500, ease: (p) => p },
-      { t: E.twinHover + 0.45, ...focus, w: 610, fy: 470 },
-      { t: 5.0, ...focus, w: 585, fy: 470, ease: (p) => p },
+      { t: 3.0, ...focus, w: 660 },
+      { t: 3.3, ...focus, w: 618, ease: easeOut },
+      { t: 4.0, ...focus, w: 590, ease: linear },
     ]);
   }
   const bar = R["flow.bar"];
   const barY = bar[1] + bar[3] / 2;
-  const voiceEnd = { cx: 498, cy: barY, w: 612, fy: 972 };
+  if (inCut(t, "voice")) {
+    return track(t, [
+      { t: 4.0, cx: 508, cy: barY, w: 664, fy: 972 },
+      { t: 4.3, cx: 504, cy: barY, w: 646, fy: 972, ease: easeOut },
+      { t: 7.5, cx: 498, cy: barY, w: 612, fy: 972, ease: linear },
+    ]);
+  }
   const card = R["flow.card"];
-  const cardC = { cx: card[0] + card[2] / 2, cy: card[1] + card[3] / 2 };
-  const imp = R["flow.card.impact"];
-  const confirmEnd = { cx: card[0] + card[2] / 2 + 8, cy: imp[1] + imp[3] / 2 + 34, w: 584, fy: 468 };
   const strip = R["flow.strip.validity.after"];
   const stale = R["flow.strip.stale.after"];
   const stripCam = { cx: (strip[0] + stale[0] + stale[2]) / 2 + 66, cy: strip[1] + strip[3] / 2, fy: 452 };
-  if (inCut(t, "voice")) {
-    return track(t, [
-      { t: 5.0, cx: 512, cy: barY, w: 680, fy: 972 },
-      { t: 5.35, cx: 506, cy: barY, w: 652, fy: 972, ease: easeOut },
-      { t: 9.0, ...voiceEnd, ease: (p) => p },
-    ]);
-  }
   if (inCut(t, "confirm")) {
+    // Opens already punched in: the selects, the reason, the violet impact box, Confirm and the
+    // capture bar fill the frame at a size a phone can read.
+    const c = { cx: card[0] + card[2] / 2 + 8, cy: 562, fy: 540 };
     return track(t, [
-      { t: 9.0, ...voiceEnd },
-      { t: 9.42, ...cardC, w: 800, fy: 502 },
-      { t: 10.75, ...cardC, w: 772, fy: 502, ease: (p) => p },
-      { t: 11.35, ...confirmEnd },
-      { t: 12.0, ...confirmEnd, w: 572, ease: (p) => p },
+      { t: 7.5, ...c, w: 640 },
+      { t: 7.85, ...c, w: 600, ease: easeOut },
+      { t: 9.0, ...c, w: 584, ease: linear },
     ]);
   }
   if (inCut(t, "strip")) {
     return track(t, [
-      { t: 12.0, ...confirmEnd, w: 572 },
-      { t: 12.27, ...stripCam, w: 506, ease: easeOutQuint },
-      { t: 13.5, ...stripCam, w: 482, ease: (p) => p },
+      { t: 9.0, ...stripCam, w: 520 },
+      { t: 9.3, ...stripCam, w: 500, ease: easeOut },
+      { t: 10.5, ...stripCam, w: 482, ease: linear },
     ]);
   }
   if (inCut(t, "graph")) {
     const g = { cx: 1023, cy: 359, fy: 486 };
     return track(t, [
-      { t: 13.5, ...stripCam, w: 482 },
-      { t: 13.77, ...g, w: 512, ease: easeOutQuint },
-      { t: 15.0, ...g, w: 494, ease: (p) => p },
-    ]);
-  }
-  if (inCut(t, "caught")) {
-    return track(t, [
-      { t: 15.0, cx: 738, cy: 330, w: 1210, fy: 540 },
-      { t: 18.0, cx: 738, cy: 318, w: 1130, fy: 540, ease: (p) => p },
+      { t: 10.5, ...stripCam, w: 482 },
+      { t: 10.77, ...g, w: 512, ease: easeOutQuint },
+      { t: 12.5, ...g, w: 484, ease: linear },
     ]);
   }
   return { cx: 640, cy: 360, w: 1280, fy: 540 };
@@ -343,6 +297,10 @@ window.seek = async function seek(t) {
   const E = TL.events;
   const R = TL.rects;
   const foot = TL.footageAt(t);
+  const cut = foot ? foot.cut : null;
+  const running = cut === "running";
+  const caught = cut === "caught";
+  const voiceOn = cut === "voice";
 
   // Stage and camera
   show($("stage"), !!foot);
@@ -354,16 +312,14 @@ window.seek = async function seek(t) {
     s = 1920 / cam.w;
     $("app").style.transform = `translate(${960 - cam.cx * s}px, ${cam.fy - cam.cy * s}px) scale(${s})`;
     const [mx, my, down] = foot.mouse;
-    // The pointer stays on Confirm while the camera whips away from it.
-    const cursorOn = foot.cut === "twin" || foot.cut === "confirm" || (foot.cut === "strip" && t < 12.3);
-    show($("cursor"), cursorOn);
+    show($("cursor"), cut === "twin" || cut === "confirm");
     $("cursor").style.transform = `translate(${mx - 1}px, ${my - 1}px) scale(${down ? 0.88 : 1})`;
   }
   const toFrameY = (appY) => (cam ? cam.fy + (appY - cam.cy) * s : 0);
 
   // Click ripple on Confirm
   const rp = prog(t, E.click, E.click + 0.42);
-  const rippleOn = foot && foot.cut === "confirm" && t >= E.click && rp < 1;
+  const rippleOn = cut === "confirm" && t >= E.click && rp < 1;
   show($("ripple"), !!rippleOn);
   if (rippleOn) {
     const c = R["flow.card.confirm"];
@@ -372,80 +328,53 @@ window.seek = async function seek(t) {
   }
 
   // Rings in app space
-  ring($("ringLabel"), R["twin.label"], "#9dc7fc", foot && foot.cut === "twin" ? t : -1, E.twinHover + 0.05, { pad: 2 });
-  ring($("ringImpact"), R["flow.card.impact"], "#a78bfa", foot && foot.cut === "confirm" ? t : -1, 10.2, { pad: 2, hold: 1 });
-  ring($("ringStale"), R["flow.strip.stale.after"].map((v, i) => (i === 0 ? v + 4 : i === 2 ? v - 8 : i === 1 ? v + 5 : v - 10)), "#f5b942", foot && foot.cut === "strip" ? t : -1, E.stale, { pad: 0, hold: 1 });
-
-  const graphT = foot && foot.cut === "graph" ? t : -1;
+  ring($("ringLabel"), R["twin.label"], "#9dc7fc", cut === "twin" ? t : -1, E.twinHover - 0.02, { pad: 2 });
+  ring($("ringImpact"), R["flow.card.impact"], "#a78bfa", cut === "confirm" ? t : -1, 7.72, { pad: 2, hold: 1 });
+  ring($("ringStale"), R["flow.strip.stale.after"].map((v, i) => (i === 0 ? v + 4 : i === 2 ? v - 8 : i === 1 ? v + 5 : v - 10)), "#f5b942", cut === "strip" ? t : -1, E.stale, { pad: 0, hold: 1 });
+  const graphT = cut === "graph" ? t : -1;
   ring($("ringNode1"), R["flow.node.drivetrain-calibration"], "#f5b942", graphT, E.graphStale[0], { pad: 1, hold: 1 });
   ring($("ringNode2"), R["flow.node.navigation-localization"], "#f5b942", graphT, E.graphStale[1], { pad: 1, hold: 1 });
 
-  // Dimming
-  const caught = inCut(t, "caught");
-  $("stage").style.filter = caught ? "blur(7px) saturate(.9)" : "";
-  // Voice -> confirm dips through the background: the app fades its draft card in over 280 ms,
-  // and a half-transparent card over the workspace is a muddy frame. The dip hides exactly that.
-  const dip = t >= 9.0 && t < 9.42 ? 0.97 * Math.min(prog(t, 9.0, 9.07), 1 - prog(t, 9.2, 9.42)) : 0;
-  $("dim").style.background = caught ? "rgba(9,10,12,.66)" : dip > 0 ? `rgba(9,10,12,${dip})` : "transparent";
-  const stripOn = inCut(t, "strip");
+  // Dimming. The setup and payoff shots sit over a blurred Verification page.
+  const split = running || caught;
+  $("stage").style.filter = split ? "blur(7px) saturate(.9)" : "";
+  $("dim").style.background = split ? "rgba(9,10,12,.68)" : "transparent";
+  const stripOn = cut === "strip";
   show($("spotTop"), stripOn);
   show($("spotBot"), stripOn);
   if (stripOn) {
     const r = R["flow.strip.validity.after"];
-    const a = env(t, 12.12, 13.5, 0.25, 0.08);
     const top = toFrameY(r[1]) - 2;
     const bot = toFrameY(r[1] + r[3]) + 2;
-    Object.assign($("spotTop").style, { top: "0px", height: `${Math.max(0, top)}px`, opacity: String(a) });
-    Object.assign($("spotBot").style, { top: `${bot}px`, height: `${1080 - bot}px`, opacity: String(a) });
+    Object.assign($("spotTop").style, { top: "0px", height: `${Math.max(0, top)}px` });
+    Object.assign($("spotBot").style, { top: `${bot}px`, height: `${1080 - bot}px` });
   }
-  const voiceOn = inCut(t, "voice");
-  // The scrim holds until the cut, then lifts while the draft card rises, so the quote never
-  // sits over un-dimmed UI.
-  const scrimOn = voiceOn || (t >= 9.0 && t < 9.07);
-  show($("voiceScrim"), scrimOn);
-  if (scrimOn) {
-    const bar = R["flow.bar"];
-    $("voiceScrim").style.height = `${Math.max(0, toFrameY(bar[1] - 40) + 14)}px`; // down to the dock row above the bar
-    $("voiceScrim").style.opacity = String(voiceOn ? easeOut(prog(t, 5.0, 5.2)) : 1);
-  }
-  const bandOn = foot && !voiceOn;
-  show($("band"), !!bandOn);
-  show($("topBand"), !!foot && !voiceOn && !inCut(t, "caught"));
+  show($("voiceScrim"), voiceOn);
+  if (voiceOn) $("voiceScrim").style.height = `${Math.max(0, toFrameY(R["flow.bar"][1] - 40) + 14)}px`; // down to the dock row above the bar
 
-  // Flash on hard cuts
+  // Flash on the hard cuts that open a new part of the story
   let flash = 0;
-  for (const c of [2.0, 5.0, 15.0, 18.0]) if (t >= c) flash = Math.max(flash, 0.22 * (1 - prog(t, c, c + 0.17)));
+  for (const c of [CUTS.running[0], CUTS.voice[0], CUTS.strip[0], CUTS.caught[0], CUTS.outro[0]]) if (t >= c) flash = Math.max(flash, 0.16 * (1 - prog(t, c, c + 0.17)));
   $("flash").style.opacity = String(flash);
   show($("flash"), flash > 0.001);
 
-  // Chip and brand
-  const chip = foot && CHIPS[foot.cut];
-  show($("chip"), !!chip);
-  show($("brand"), !!foot);
-  if (chip) {
-    $("chip").innerHTML = `<b>${chip[0]}</b>${chip[1]}`;
-    const a = CUTS[foot.cut === "graph" ? "strip" : foot.cut][0];
-    const p = easeOut(prog(t, a, a + 0.25));
-    $("chip").style.opacity = String(p);
-    $("chip").style.transform = `translateX(${(1 - p) * -18}px)`;
-  }
-
-  // Captions
+  // Captions (the four from the judge's report)
+  const OK = `style="color:var(--ok)"`;
+  const pass = `<span class="first">Rig says <span ${OK}>PASS.</span></span>`;
   const caps = [
-    { a: E.twinHover - 0.1, b: 5.0, html: `Every part is <span style="color:#9dc7fc">versioned.</span>` },
-    { a: 9.3, b: 12.0, html: `A draft commit <span class="dimmed">—</span> and <span style="color:var(--sim)">what it will break.</span>` },
-    // A second sentence is appended to a caption that stays up: the first slides aside to make room.
-    { a: E.stale + 0.03, b: 13.62, html: `<span class="first">Two tests go <span style="color:var(--warn)">stale.</span></span>`, hold: true },
-    { a: 13.62, b: 15.0, html: `<span class="first">Two tests go <span style="color:var(--warn)">stale.</span></span> <span class="grow">Only what’s <span style="color:var(--warn)">downstream.</span></span>`, grow: true },
-    { a: E.rigPass + 0.08, b: E.flagged, html: `<span class="first">The rig says <span style="color:var(--ok)">PASS.</span></span>`, hold: true },
-    { a: E.flagged, b: 18.0, html: `<span class="first">The rig says <span style="color:var(--ok)">PASS.</span></span> <span class="grow">Phylo says <span style="color:var(--bad)">retest.</span></span>`, grow: true },
+    { a: CUTS.running[0] + 0.08, b: CUTS.twin[1], html: `<span style="color:var(--accent)">Mid-test,</span> someone swaps a motor.` },
+    { a: E.stale + 0.03, b: CUTS.graph[1], html: `Two <span ${OK}>passing</span> tests go <span style="color:var(--warn)">stale.</span>` },
+    // The second sentence is appended to a caption that stays up: the first slides aside to make room.
+    { a: E.rigPass + 0.06, b: E.flagged, html: pass, hold: true },
+    { a: E.flagged, b: CUTS.caught[1], html: `${pass} <span class="grow">Phylo says <span style="color:var(--bad)">retest.</span></span>`, grow: true, hold: true },
   ];
   const cap = caps.find((c) => t >= c.a && t < c.b);
   show($("caption"), !!cap);
+  show($("band"), !!cap && !split);
   if (cap) {
     if ($("caption").dataset.html !== cap.html) { $("caption").innerHTML = `<span class="line">${cap.html}</span>`; $("caption").dataset.html = cap.html; }
-    // hold: stays up until the next caption takes over. grow: only the appended sentence animates in.
-    const p = cap.grow ? 1 : easeOut(prog(t, cap.a, cap.a + 0.22));
+    // hold: stays up until the cut. grow: only the appended sentence animates in.
+    const p = cap.grow ? 1 : easeOut(prog(t, cap.a, cap.a + 0.2));
     const out = cap.hold ? 0 : prog(t, cap.b - 0.1, cap.b);
     $("caption").style.opacity = String(Math.min(p, 1 - out));
     let dx = 0;
@@ -454,125 +383,114 @@ window.seek = async function seek(t) {
       const g = easeInOut(prog(t, cap.a, cap.a + 0.24));
       grow.style.opacity = String(easeOut(prog(t, cap.a + 0.06, cap.a + 0.26)));
       // At g = 0 the first sentence is centred, exactly where the previous caption left it.
-      const line = $("caption").querySelector(".line");
-      const first = $("caption").querySelector(".first");
-      dx = ((line.offsetWidth - first.offsetWidth) / 2) * (1 - g);
+      dx = (($("caption").querySelector(".line").offsetWidth - $("caption").querySelector(".first").offsetWidth) / 2) * (1 - g);
     }
     $("caption").style.transform = `translate(${dx}px, ${(1 - p) * 20}px)`;
   }
 
-  // Cut 1: hook
+  // Hook. Frame 0 already shows the first line: it is the first thing a loop or a cover shows.
   const hookOn = inCut(t, "hook");
   show($("hook"), hookOn);
   if (hookOn) {
     const l1 = $("hook").querySelector(".l1");
     const l2 = $("hook").querySelector(".l2");
-    const p1 = easeOut(prog(t, 0, 0.14));
-    const p2 = easeOut(prog(t, E.hookWrong, E.hookWrong + 0.14));
-    const exit = prog(t, 1.88, 2.0);
+    const p1 = easeOut(prog(t, 0, 0.16));
+    const p2 = easeOut(prog(t, E.hookWrong, E.hookWrong + 0.12));
     const shake = t >= E.hookWrong ? Math.sin((t - E.hookWrong) * 90) * 7 * (1 - prog(t, E.hookWrong, E.hookWrong + 0.22)) : 0;
-    l1.style.opacity = String(p1 * (1 - exit));
-    l1.style.transform = `translate(${shake}px, ${lerp(0, -8, p2)}px) scale(${lerp(1.12, 1, p1) * (1 + exit * 0.06)})`;
-    l2.style.opacity = String(p2 * (1 - exit));
-    l2.style.transform = `scale(${lerp(1.22, 1, p2) * (1 + exit * 0.06)})`;
+    l1.style.transform = `translate(${shake}px, ${lerp(0, -8, p2)}px) scale(${lerp(1.07, 1, p1)})`;
+    l2.style.opacity = String(p2);
+    l2.style.transform = `scale(${lerp(1.2, 1, p2)})`;
     // The green drains out of "passed" once the second line lands.
     const sour = prog(t, E.hookWrong + 0.05, E.hookWrong + 0.4);
     l1.querySelector(".ok").style.color = `color-mix(in oklab, #4ade80 ${Math.round((1 - sour * 0.72) * 100)}%, #71717a)`;
     l1.querySelector(".badge").style.opacity = String(1 - sour * 0.6);
   }
 
-  // Cut 2: title
-  const titleA = env(t, 2.12, E.twinHover - 0.12, 0.3, 0.16);
-  show($("title"), inCut(t, "twin") && titleA > 0);
-  // The pill's tagline steps back while the full title says the same words.
-  const what = $("brand").querySelector(".what");
-  const k = inCut(t, "twin") ? 1 - titleA : 1;
-  Object.assign(what.style, { opacity: String(k), maxWidth: `${k * 470}px`, paddingLeft: `${k * 16}px`, marginLeft: `${k * 4 - (1 - k) * 12}px`, borderLeftWidth: k > 0.05 ? "1px" : "0px" });
-  show($("titleScrim"), inCut(t, "twin") && titleA > 0);
-  $("titleScrim").style.opacity = String(titleA);
-  $("title").style.opacity = String(titleA);
-  $("title").style.transform = `translateY(${(1 - easeOut(prog(t, 2.12, 2.42))) * 26}px)`;
-
-  // Cut 3: voice
+  // Voice: the spoken sentence, large, arriving with the real transcript in the bar below it
   show($("key"), voiceOn);
   show($("quote"), voiceOn);
-  show($("wave"), voiceOn);
   if (voiceOn) {
-    const out = 1 - prog(t, 8.88, 9.0);
     const held = t >= E.keydown && t < E.keyup;
-    const press = held ? easeOut(prog(t, E.keydown, E.keydown + 0.08)) : 1 - easeOut(prog(t, E.keyup, E.keyup + 0.1));
-    const pIn = easeOut(prog(t, 5.05, 5.3));
-    $("key").style.opacity = String(pIn * out);
-    $("keyCap").style.transform = `translateY(${press * 5}px) scale(${1 - press * 0.05})`;
+    $("keyCap").style.transform = held ? "translateY(5px) scale(.95)" : "";
     $("keyCap").style.borderColor = held ? "#f87171" : "#3a3d44";
     $("keyCap").style.boxShadow = held ? "0 0 0 5px rgba(248,113,113,.16), 0 0 34px rgba(248,113,113,.4)" : "0 6px 0 #121316";
     $("keyText").textContent = held ? "listening" : "hold to talk";
     $("keyText").style.color = held ? "#f87171" : "#a1a1aa";
+    $("key").style.opacity = String(easeOut(prog(t, CUTS.voice[0], CUTS.voice[0] + 0.15)));
     for (const span of quoteSpans) {
       const w = E.words[Number(span.dataset.w)];
       const p = easeOut(prog(t, w.t, w.t + 0.13));
-      span.style.opacity = String(p * out);
+      span.style.opacity = String(p);
       span.style.transform = `translateY(${(1 - p) * 16}px)`;
     }
-    // Level meter: deterministic, loudest while words are arriving.
-    const first = E.words[0].t;
-    const lastWord = E.words[E.words.length - 1].t + 0.35;
-    const speaking = Math.min(prog(t, first - 0.05, first + 0.1), 1 - prog(t, lastWord, lastWord + 0.2));
-    const live = Math.min(prog(t, E.keydown, E.keydown + 0.1), 1 - prog(t, E.keyup, E.keyup + 0.12));
-    bars.forEach((bar, i) => {
-      const centre = 1 - Math.abs(i - (BARS - 1) / 2) / ((BARS - 1) / 2);
-      const wob = 0.5 + 0.5 * Math.sin(t * (9 + (i % 7) * 1.7) + i * 1.3) * Math.sin(t * 5.3 + i * 0.6);
-      const h = 6 + live * (6 + speaking * (18 + 86 * Math.pow(centre, 0.7) * wob));
-      bar.style.height = `${h}px`;
-      bar.style.opacity = String(live * out);
-    });
   }
 
-  // Cut 7: terminal and lens
-  show($("term"), caught);
-  const lensOn = caught && t >= E.flagged;
+  // Terminal and lens: the setup ("a test is running") and the payoff share one layout
+  show($("term"), split);
+  show($("termRun"), running);
+  show($("termPass"), caught);
+  const lensOn = running || (caught && t >= E.flagged);
   show($("lens"), lensOn);
-  show($("lensRing"), lensOn);
   show($("lensTag"), lensOn);
-  if (caught) {
-    const p = easeOut(prog(t, 15.0, 15.25));
+  show($("lensRing"), caught && t >= E.flagged);
+  if (split) {
+    const a = running ? CUTS.running[0] : CUTS.caught[0];
+    const p = easeOut(prog(t, a, a + 0.2));
     $("term").style.opacity = String(p);
-    $("term").style.transform = `translateY(${(1 - p) * 30}px)`;
-    for (const line of $("termBody").querySelectorAll("[data-late]")) line.style.visibility = t >= E.rigPass ? "visible" : "hidden";
-    const pop = prog(t, E.rigPass, E.rigPass + 0.3);
-    const passEl = $("termBody").querySelector(".pass");
-    passEl.style.boxShadow = `0 0 ${30 * (1 - pop)}px rgba(74,222,128,${0.9 * (1 - pop)})`;
-    for (const why of $("termBody").querySelectorAll("[data-why]")) why.style.color = t >= E.flagged ? "#f5b942" : "#c8c8cf";
+    $("term").style.transform = `translateY(${(1 - p) * 26}px)`;
+  }
+  if (running) $("termBlock").style.opacity = Math.floor((t - CUTS.running[0]) / 0.25) % 2 === 0 ? "1" : "0"; // blinks on the eighth-note
+  if (caught) {
+    const pop = prog(t, E.rigPass, E.rigPass + 0.35);
+    $("termPass").querySelector(".pass").style.boxShadow = `0 0 ${36 * (1 - pop)}px rgba(74,222,128,${0.9 * (1 - pop)})`;
+    $("termWhy").style.color = t >= E.flagged ? "#f5b942" : "#d4d4d8";
   }
   if (lensOn) {
     await setImage($("lensShot"), framePath(foot.clip, foot.frame));
+    // The same crop of the same row in both shots: status tag, test name, and the line under it.
     const st = R["catch.status"];
     const rt = R["catch.retest"];
-    const src = { x: st[0] - 13, y: st[1] - 17, w: rt[0] + rt[2] + 22 - (st[0] - 13), h: 54 };
-    const k = 1540 / src.w;
-    const p = easeOutBack(prog(t, E.flagged, E.flagged + 0.3));
-    const w = 1540;
+    const rowTop = running ? R["running.started"][1] - (rt[1] - (st[1] - 17)) : st[1] - 17;
+    const src = { x: st[0] - 13, y: rowTop, w: rt[0] + rt[2] + 22 - (st[0] - 13), h: 54 };
+    const w = 1700;
+    const k = w / src.w;
     const h = src.h * k;
-    const x = 190;
-    const y = 560;
-    Object.assign($("lens").style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, transform: `scale(${lerp(1.07, 1, p)})`, opacity: String(clamp(p * 2)), boxShadow: "0 30px 80px rgba(0,0,0,.65)" });
+    const x = 110;
+    const y = 510;
+    const a = running ? CUTS.running[0] + 0.1 : E.flagged;
+    const p = running ? easeOut(prog(t, a, a + 0.22)) : easeOutBack(prog(t, a, a + 0.3));
+    const scale = running ? 1 : lerp(1.07, 1, p);
+    const dy = running ? (1 - p) * 26 : 0;
+    Object.assign($("lens").style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, transform: `translateY(${dy}px) scale(${scale})`, opacity: String(clamp(p * 2)), boxShadow: "0 30px 80px rgba(0,0,0,.65)", border: running ? "1.5px solid #34373d" : "none" });
     $("lensShot").style.transform = `translate(${-src.x * k}px, ${-src.y * k}px) scale(${k})`;
-    const pulse = prog(t, E.flagged, E.flagged + 0.6);
-    Object.assign($("lensRing").style, { left: `${x - 4}px`, top: `${y - 4}px`, width: `${w + 8}px`, height: `${h + 8}px`, transform: `scale(${lerp(1.07, 1, p)})`, opacity: String(clamp(p * 2)), boxShadow: `0 0 ${26 + 60 * (1 - pulse)}px rgba(248,113,113,${0.35 + 0.5 * (1 - pulse)})` });
-    Object.assign($("lensTag").style, { left: `${x + 4}px`, top: `${y - 40}px`, opacity: String(clamp(p * 2)) });
+    Object.assign($("lensTag").style, { left: `${x + 6}px`, top: `${y - 48}px`, opacity: String(clamp(p * 2)), transform: `translateY(${dy}px)` });
+    if (caught) {
+      // One pulse when the row turns red, and a softer one when the logo arrives.
+      const pulse = Math.max(1 - prog(t, E.flagged, E.flagged + 0.6), 0.5 * (1 - prog(t, E.lockup, E.lockup + 0.7)) * (t >= E.lockup ? 1 : 0));
+      Object.assign($("lensRing").style, { left: `${x - 4}px`, top: `${y - 4}px`, width: `${w + 8}px`, height: `${h + 8}px`, transform: `scale(${scale})`, opacity: String(clamp(p * 2)), boxShadow: `0 0 ${26 + 60 * pulse}px rgba(248,113,113,${0.35 + 0.5 * pulse})` });
+    }
   }
 
-  // Cut 8: outro
+  // Logo lockup on the payoff shot
+  const lockOn = caught && t >= E.lockup;
+  show($("lockup"), lockOn);
+  if (lockOn) {
+    const p = easeOut(prog(t, E.lockup, E.lockup + 0.3));
+    $("lockup").style.opacity = String(p);
+    $("lockup").style.transform = `translateY(${(1 - p) * -18}px)`;
+  }
+
+  // Outro
   const outroOn = inCut(t, "outro");
   show($("outro"), outroOn);
   if (outroOn) {
-    const d = prog(t, 18.0, 18.6);
-    $("outroMark").innerHTML = mark(190, d);
-    const pw = easeOut(prog(t, 18.04, 18.34));
+    const a = CUTS.outro[0];
+    $("outroMark").innerHTML = mark(190, prog(t, a, a + 0.45));
+    const pw = easeOut(prog(t, a + 0.02, a + 0.26));
     const word = $("outro").querySelector(".word");
     word.style.opacity = String(pw);
     word.style.transform = `translateX(${(1 - pw) * 36}px)`;
-    const pt = easeOut(prog(t, 18.14, 18.42));
+    const pt = easeOut(prog(t, a + 0.1, a + 0.34));
     const tag = $("outro").querySelector(".tag");
     tag.style.opacity = String(pt);
     tag.style.transform = `translateY(${(1 - pt) * 18}px)`;

@@ -7,6 +7,17 @@ UI sounds are pitched from the same scale and sent to the same reverb as the mus
 
 Reads ../events.json (from events.mjs). Writes ../audio/music.wav, ../audio/sfx.wav and
 ../audio/mix.wav. The stems are kept so the music can be swapped without losing the UI sounds.
+
+Shape (follows the re-cut):
+  0.0   hook: the "pass" chime, then the low "wrong" hit
+  1.5   a test is running: a light pulse with a ticking hat
+  3.0   the swap: full groove
+  4.0   the engineer talks: drums thin out, one soft note per word
+  7.5   draft card, 9.0 status bar, 10.5 graph: full groove
+  12.5  the rig reports PASS: everything stops for the chime
+  13.0  Phylo flags it: the "wrong" hit again, then tension on E
+  16.5  the logo joins: resolves to A minor
+  18.5  outro: one chord rings out
 """
 import json
 import os
@@ -18,6 +29,7 @@ from scipy.signal import butter, fftconvolve, sosfilt
 HERE = os.path.dirname(os.path.abspath(__file__))
 EV = json.load(open(os.path.join(HERE, "..", "events.json")))
 E = EV["events"]
+CUTS = EV["cuts"]
 
 SR = 48000
 BEAT = EV["beat"]
@@ -32,6 +44,11 @@ def tt(d):
 
 def hz(m):
     return 440.0 * 2 ** ((m - 69) / 12)
+
+
+def grid(t, step=BEAT / 4):
+    """Snap a UI event to the nearest sixteenth so it sits in the groove."""
+    return round(t / step) * step
 
 
 def filt(x, kind, fc, order=2):
@@ -109,7 +126,6 @@ def pluck(m, d=0.34, tone=2600):
 
 
 def pad(notes, d, tone=1100):
-    t = tt(d)
     x = sum(saw(hz(m), d, 13) for m in notes) / len(notes)
     x = filt(x, "low", tone)
     return fade(x, min(0.25, d / 3), min(0.4, d / 3))
@@ -158,128 +174,143 @@ def tick(bright=1.0):
     return fade(n + np.sin(2 * np.pi * 190 * t) * np.exp(-t / 0.014) * 0.6, 0.0005, 0.01)
 
 
-def whoosh(d=0.34):
-    t = tt(d)
-    n = rng.standard_normal(len(t))
-    lo = filt(n, "band", [300, 1200])
-    hi_ = filt(n, "band", [1200, 5000])
-    p = t / d
-    return fade((lo * (1 - p) + hi_ * p) * np.sin(np.pi * p) ** 1.5, 0.01, 0.02)
-
-
 # ── arrangement ──────────────────────────────────────────────────────────
 drums, low, keys, air, fx = bus(), bus(), bus(), bus(), bus()
 
-# Chords by start time: (start, end, bass root, pad voicing, arp notes)
+# Sections follow the cuts. Each restarts its own bar, so a clap never lands on a cut.
+C = {k: v[0] for k, v in CUTS.items()}
+FLAG = E["flagged"]
+LOCK = E["lockup"]
+SECTIONS = [
+    (C["running"], C["twin"], "run"),
+    (C["twin"], C["voice"], "full"),
+    (C["voice"], C["confirm"], "voice"),
+    (C["confirm"], C["strip"], "full"),
+    (C["strip"], C["graph"], "full"),
+    (C["graph"], C["caught"], "full"),
+    (FLAG + 1.0, LOCK, "tension"),
+    (LOCK, C["outro"], "full"),
+]
+
+# Chords by time: (start, end, bass root, pad voicing, arp notes)
 CHORDS = [
-    (2, 4, 45, (57, 60, 64), (69, 72, 76, 81)),      # Am
-    (4, 6, 41, (53, 57, 60), (65, 69, 72, 77)),      # F
-    (6, 8, 36, (52, 55, 60), (67, 72, 76, 79)),      # C
-    (8, 10, 43, (50, 55, 59), (67, 71, 74, 79)),     # G
-    (10, 12, 45, (57, 60, 64), (69, 72, 76, 81)),    # Am
-    (12, 14, 41, (53, 57, 60), (69, 72, 77, 81)),    # F
-    (14, 15, 38, (50, 53, 57), (69, 74, 77, 81)),    # Dm
-    (15, 16, 40, (52, 57, 59), (64, 69, 71, 76)),    # Esus
-    (16, 18, 40, (52, 56, 59), (64, 68, 71, 76)),    # E
+    (C["running"], C["twin"], 45, (57, 60, 64), (69, 72, 76, 81)),            # Am  a test is running
+    (C["twin"], C["voice"], 41, (53, 57, 60), (65, 69, 72, 77)),              # F   the swap
+    (C["voice"], C["voice"] + 2, 36, (52, 55, 60), (67, 72, 76, 79)),         # C   the engineer talks
+    (C["voice"] + 2, C["confirm"], 43, (50, 55, 59), (67, 71, 74, 79)),       # G
+    (C["confirm"], C["strip"], 45, (57, 60, 64), (69, 72, 76, 81)),           # Am  draft card
+    (C["strip"], C["graph"], 41, (53, 57, 60), (69, 72, 77, 81)),             # F   status bar
+    (C["graph"], C["graph"] + 1, 38, (50, 53, 57), (69, 74, 77, 81)),         # Dm  graph
+    (C["graph"] + 1, C["caught"], 40, (52, 56, 59), (64, 68, 71, 76)),        # E
+    (C["caught"], FLAG + 1.0, 40, (52, 57, 59), (64, 69, 71, 76)),            # Esus  PASS, then the flag
+    (FLAG + 1.0, LOCK, 40, (52, 56, 59), (64, 68, 71, 76)),                   # E   tension under the conflict
+    (LOCK, C["outro"], 45, (57, 60, 64), (69, 72, 76, 81)),                   # Am  the logo joins
 ]
 
 
 def chord_at(t):
     for c in CHORDS:
-        if c[0] <= t < c[1]:
+        if c[0] - 1e-9 <= t < c[1] - 1e-9:
             return c
-    return CHORDS[0]
+    return CHORDS[-1]
 
-
-beats = [round(i * BEAT, 6) for i in range(int(DUR / BEAT))]
-FULL = [(2, 5), (9, 15), (16, 18)]
-VOICE = (5, 9)
-in_full = lambda t: any(a <= t < b for a, b in FULL)
-in_voice = lambda t: VOICE[0] <= t < VOICE[1]
 
 kick_times = []
-for b in beats:
-    if in_full(b):
-        place(drums, kick(), b, 0.95)
-        kick_times.append(b)
-    elif in_voice(b):
-        place(drums, kick(), b, 0.62)
-        kick_times.append(b)
-for b in (1.0, 1.5):  # heartbeat under the hook
-    place(drums, kick(soft=True), b, 0.6)
-    kick_times.append(b)
+for a, b, kind in SECTIONS:
+    k = 0
+    t = a
+    while t < b - 1e-9:
+        root = chord_at(t)[2]
+        last_beat = t + BEAT >= b - 1e-9
+        if kind == "run":
+            place(drums, kick(), t, 0.7)
+            for s in range(4):  # a ticking sixteenth: the test is running
+                place(drums, hat(), t + s * BEAT / 4, 0.16 if s % 2 == 0 else 0.09, 0.35 if s % 2 else -0.35)
+            if k % 2 == 0:
+                place(low, bass(root, 0.9, 0.6), t, 0.5)
+        elif kind == "voice":
+            place(drums, kick(), t, 0.62)
+            place(drums, hat(), t + BEAT / 2, 0.22, 0.25)
+            if k % 2 == 0:
+                place(low, bass(root, 0.9, 0.5), t, 0.5)  # long, soft notes while the engineer talks
+        else:  # full, tension
+            place(drums, kick(), t, 0.95)
+            place(drums, hat(), t + BEAT / 2, 0.3, 0.25)
+            place(drums, hat(), t + BEAT / 4, 0.13, -0.3)
+            place(drums, hat(), t + 3 * BEAT / 4, 0.16, -0.3)
+            claps = kind == "full" or t >= LOCK - 1.0  # the tension section earns its backbeat late
+            if k % 2 == 1 and claps:
+                place(drums, clap(), t, 0.46)
+                place(air, clap(), t, 0.2)
+            place(low, bass(root, 0.2), t, 0.5)
+            place(low, bass(root + (12 if kind == "full" else 0), 0.2, 1.3), t + BEAT / 2, 0.55)
+            if k % 4 == 3 and kind == "full":
+                place(low, bass(root + 7, 0.11, 1.4), t + 3 * BEAT / 4, 0.4)
+        if last_beat and kind != "voice":
+            place(drums, hat(open_=True), t + BEAT / 2, 0.2, 0.2)
+        kick_times.append(t)
+        k += 1
+        t = round(t + BEAT, 6)
 
-for b in beats:
-    k = int(round(b / BEAT))
-    if in_full(b) and k % 4 in (1, 3):
-        place(drums, clap(), b, 0.46)
-        place(air, clap(), b, 0.2)
-    if in_full(b) or in_voice(b):
-        quiet = 0.75 if in_voice(b) else 1.0
-        place(drums, hat(), b + 0.25, 0.3 * quiet, 0.25)
-        if in_full(b):
-            place(drums, hat(), b + 0.125, 0.13, -0.3)
-            place(drums, hat(), b + 0.375, 0.16, -0.3)
-for t in (4.75, 8.75, 11.75, 14.75, 17.75):
-    place(drums, hat(open_=True), t, 0.2, 0.2)
-# Rolls into 9.0 and 18.0
-for i, t in enumerate(np.arange(8.5, 9.0, 0.125)):
+# Heartbeats: under the hook's second line, and in the silence after the flag.
+for t in (1.0, FLAG + 0.5):
+    place(drums, kick(soft=True), t, 0.6)
+    kick_times.append(t)
+
+# Rolls into the draft card and the outro
+for i, t in enumerate(np.arange(C["confirm"] - 0.5, C["confirm"], 0.125)):
     place(drums, clap(), t, 0.12 + 0.07 * i)
-for i, t in enumerate(np.arange(17.5, 18.0, 0.125)):
+for i, t in enumerate(np.arange(C["outro"] - 0.5, C["outro"], 0.125)):
     place(drums, clap(), t, 0.14 + 0.07 * i)
-
-# Bass: root on the beat (ducked by the kick), octave push on the off-beat.
-for b in beats:
-    if in_full(b):
-        root = chord_at(b)[2]
-        place(low, bass(root, 0.2), b, 0.5)
-        place(low, bass(root + 12, 0.2, 1.3), b + 0.25, 0.55)
-        if int(round(b / BEAT)) % 4 == 3:
-            place(low, bass(root + 7, 0.11, 1.4), b + 0.375, 0.4)
-    elif in_voice(b) and int(round(b / BEAT)) % 2 == 0:
-        place(low, bass(chord_at(b)[2], 0.9, 0.5), b, 0.5)  # long, soft notes while the engineer talks
 
 # Pads
 for a, b, _, voicing, _ in CHORDS:
-    tone = 1100 if in_voice(a) or a == 15 else 1800
-    x = pad(voicing, b - a + 0.25, tone)
-    place(keys, x, a, 0.38, -0.25)
+    quiet = C["voice"] <= a < C["confirm"] or C["caught"] <= a < LOCK
+    tone = 1100 if quiet else 1800
+    place(keys, pad(voicing, b - a + 0.25, tone), a, 0.38, -0.25)
     place(keys, pad([n + 12 for n in voicing[:2]], b - a + 0.25, tone), a, 0.2, 0.3)
-place(keys, pad((45, 52), 1.6, 500), 0.5, 0.22)  # low drone under the second hook line
+place(keys, pad((45, 52), 1.1, 500), 0.5, 0.22)  # low drone under the hook's second line
 
-# Arp: sixteenths, sitting out while the engineer talks and during the breakdown.
+# Arp: sixteenths in the full sections; an octave up once the change has landed.
 order = [0, 1, 2, 3, 2, 1, 3, 1]
-i = 0
-t = 2.0
-while t < 18.0 - 1e-9:
-    if in_full(t):
+for a, b, kind in SECTIONS:
+    if kind != "full":
+        continue
+    i = 0
+    t = a
+    while t < b - 1e-9:
         notes = chord_at(t)[4]
-        up = 12 if 12 <= t < 15 else 0
-        m = notes[order[i % len(order)]] + up
-        x = pluck(m, 0.3, 2400 + (900 if up else 0))
+        up = 12 if (C["strip"] <= t < C["caught"] or t >= LOCK) else 0
+        x = pluck(notes[order[i % len(order)]] + up, 0.3, 2400 + (900 if up else 0))
         g = 0.3 * (1.25 if i % 4 == 0 else 0.85)
         place(keys, x, t, g, -0.45 if i % 2 else 0.45)
         place(air, x, t + 0.375, g * 0.33, 0.45 if i % 2 else -0.45)  # dotted-eighth echo
-    i += 1
-    t = round(t + 0.125, 6)
+        i += 1
+        t = round(t + BEAT / 4, 6)
 
-# Transitions
-place(fx, riser(1.0), 1.0, 0.34)
-place(fx, impact(True), 2.0, 0.6)
-place(fx, riser(0.5, 700, 5000), 8.5, 0.2)
-place(fx, impact(False), 9.0, 0.42)
-place(fx, riser(0.6), 11.4, 0.26)
-place(fx, impact(True), 12.0, 0.55)
-place(fx, impact(False), 15.0, 0.2)  # kept low: the "pass" chime lands here
-place(fx, riser(0.6), 17.4, 0.3)
-place(fx, impact(True), 18.0, 0.62)
+# Transitions, all on cuts
+place(fx, riser(0.75), C["running"] - 0.75, 0.3)
+place(fx, impact(False), C["running"], 0.45)
+place(fx, impact(False), C["twin"], 0.3)
+place(fx, impact(False), C["voice"], 0.3)
+place(fx, riser(0.5, 700, 5000), C["confirm"] - 0.5, 0.2)
+place(fx, impact(False), C["confirm"], 0.42)
+place(fx, riser(0.6), C["strip"] - 0.6, 0.26)
+place(fx, impact(True), C["strip"], 0.55)
+place(fx, impact(False), C["graph"], 0.3)
+place(fx, riser(0.5), C["caught"] - 0.5, 0.24)
+place(fx, riser(0.5), LOCK - 0.5, 0.22)
+place(fx, impact(False), LOCK, 0.45)
+place(fx, riser(0.6), C["outro"] - 0.6, 0.3)
+place(fx, impact(True), C["outro"], 0.62)
 
 # Outro: A minor add9 rings out.
+ring = DUR - C["outro"]
 for m, g, p in ((33, 0.5, 0), (45, 0.4, 0), (57, 0.22, -0.3), (64, 0.2, 0.3), (71, 0.16, -0.5), (72, 0.18, 0.5), (76, 0.14, 0.2)):
-    x = (pad((m,), 2.0, 1500) if m > 40 else np.sin(2 * np.pi * hz(m) * tt(2.0)) * np.exp(-tt(2.0) / 0.9))
-    place(keys, fade(x * np.exp(-tt(2.0)[: len(x)] / 1.1), 0.004, 0.5), 18.0, g, p)
+    x = pad((m,), ring, 1500) if m > 40 else np.sin(2 * np.pi * hz(m) * tt(ring)) * np.exp(-tt(ring) / 0.9)
+    place(keys, fade(x * np.exp(-tt(ring)[: len(x)] / 1.0), 0.004, 0.4), C["outro"], g, p)
 for k, m in enumerate((69, 76, 81, 88)):
-    place(air, bell(m, 1.4, 0.5), 18.0 + 0.06 * k, 0.12, (-0.5, 0.5, -0.2, 0.2)[k])
+    place(air, bell(m, 1.3, 0.5), C["outro"] + 0.06 * k, 0.12, (-0.5, 0.5, -0.2, 0.2)[k])
 
 # ── UI sounds, in key ────────────────────────────────────────────────────
 sfx, sfx_air = bus(), bus()
@@ -297,19 +328,17 @@ def wrong_hit(t0, gain=1.0):
 
 
 pass_chime(E["hookPass"])          # "Test passed."
-wrong_hit(E["hookWrong"])          # "On the wrong hardware."
-place(sfx, bell(88, 0.5, 0.16), E["twinHover"], 0.13, 0.3)   # hover label
-place(sfx_air, bell(88, 0.5, 0.16), E["twinHover"], 0.1, 0.3)
-place(sfx, tick(0.8), E["keydown"], 0.5)
-PENT = [69, 72, 74, 76, 79, 81]   # A minor pentatonic
+wrong_hit(E["hookWrong"])          # "On hardware that changed."
+t_hover = grid(E["twinHover"])     # the label "Front-left motor v1"
+place(sfx, bell(88, 0.5, 0.16), t_hover, 0.13, 0.3)
+place(sfx_air, bell(88, 0.5, 0.16), t_hover, 0.1, 0.3)
+PENT = [69, 72, 74, 76, 79, 81]   # A minor pentatonic: one soft note per spoken word
 for k, w in enumerate(E["words"]):
     m = PENT[(k * 2 + (1 if k % 3 == 0 else 0)) % len(PENT)]
     x = bell(m, 0.22, 0.05)
     place(sfx, x, w["t"], 0.13, -0.3 + 0.06 * k)
     place(sfx_air, x, w["t"], 0.06)
-place(sfx, tick(1.0), E["keyup"], 0.42)
-place(sfx, whoosh(0.34), E["card"] - 0.08, 0.22)
-place(sfx, tick(1.2), E["click"], 0.6)
+place(sfx, tick(1.2), E["click"], 0.6)   # Confirm
 # 100% -> 80%: two notes down.
 place(sfx, pluck(84, 0.5, 3200), E["stale"], 0.34, -0.2)
 place(sfx, pluck(81, 0.6, 3200), E["stale"] + 0.125, 0.34, 0.2)
@@ -317,18 +346,21 @@ place(sfx_air, pluck(81, 0.6, 3200), E["stale"] + 0.125, 0.2)
 # Each test that turns stale in the graph.
 for k, t0 in enumerate(E["graphStale"]):
     m = (79, 76)[k]
-    place(sfx, bell(m, 0.6, 0.2), t0, 0.22, (-0.35, 0.35)[k])
-    place(sfx_air, bell(m, 0.6, 0.2), t0, 0.14)
-pass_chime(E["rigPass"], 1.1)      # the rig reports PASS: the hook's chime again
-wrong_hit(E["flagged"], 0.95)      # Phylo flags it: the hook's hit again
+    place(sfx, bell(m, 0.6, 0.2), grid(t0), 0.22, (-0.35, 0.35)[k])
+    place(sfx_air, bell(m, 0.6, 0.2), grid(t0), 0.14)
+pass_chime(E["rigPass"], 1.15)     # the rig reports PASS: the hook's chime again, in silence
+wrong_hit(FLAG, 0.95)              # Phylo flags it: the hook's hit again
+for k, m in enumerate((81, 88)):   # the logo joins the payoff
+    place(sfx, bell(m, 0.9, 0.3), LOCK + 0.05 * k, 0.16, (-0.3, 0.3)[k])
+    place(sfx_air, bell(m, 0.9, 0.3), LOCK + 0.05 * k, 0.12)
 
 # ── mix ──────────────────────────────────────────────────────────────────
 # Sidechain: bass and pads duck under each kick.
 duck = np.ones(N)
 for k in kick_times:
     i0 = int(k * SR)
-    seg = tt(0.3)
-    duck[i0 : i0 + len(seg)] = np.minimum(duck[i0 : i0 + len(seg)], (1 - 0.62 * np.exp(-seg / 0.09))[: N - i0])
+    seg = tt(0.3)[: N - i0]
+    duck[i0 : i0 + len(seg)] = np.minimum(duck[i0 : i0 + len(seg)], 1 - 0.62 * np.exp(-seg / 0.09))
 low *= duck[:, None]
 keys *= (0.45 + 0.55 * duck)[:, None]
 
@@ -343,19 +375,6 @@ def room(b, amount):
     return b + wet * amount
 
 
-music = drums + low + room(keys, 0.16) + room(air, 0.45) + room(fx, 0.12)
-effects = sfx + room(sfx_air, 0.5)
-
-# The breakdown at 15-16 s and the voice section leave room; nothing else needs automation.
-tail = np.ones(N)
-n_out = int(0.55 * SR)
-tail[-n_out:] = np.linspace(1, 0, n_out) ** 1.5
-
-
-def master(x, drive=1.0):
-    return np.tanh(x * drive) * tail[:, None]
-
-
 def tilt(x):
     """Small-speaker balance: ease the sub, lift the presence band."""
     lo = np.stack([filt(x[:, c], "low", 110) for c in range(2)], axis=1)
@@ -364,17 +383,30 @@ def tilt(x):
     return x - 0.38 * lo + 0.55 * mid + 1.5 * hi_
 
 
-music = tilt(music)
-effects = tilt(effects)
+music = tilt(drums + low + room(keys, 0.16) + room(air, 0.45) + room(fx, 0.12))
+effects = tilt(sfx + room(sfx_air, 0.5))
+
+tail = np.ones(N)
+n_out = int(0.5 * SR)
+tail[-n_out:] = np.linspace(1, 0, n_out) ** 1.5
+
+
+DRIVE = 1.35  # soft limiting: rounds off the transient peaks so the level can come down without the track getting quieter
+
+
+def master(x):
+    return np.tanh(x * DRIVE) * tail[:, None]
+
+
 mix = music * 0.92 + effects * 0.82
-peak = np.abs(np.tanh(mix)).max()
-gain = 0.89 / peak
+# -4.4 dBFS peak. ffmpeg's AAC encoder overshoots sharp transients by about 3 dB: a -2 dBFS
+# master decoded to +1 dB (clipping). encode.sh's output is checked to stay under 0 dB.
+gain = 0.60 / np.abs(np.tanh(mix * DRIVE)).max()
 
 
 def write(name, x):
     os.makedirs(os.path.join(HERE, "..", "audio"), exist_ok=True)
-    data = np.clip(x, -1, 1)
-    pcm = (data * 32767).astype("<i2")
+    pcm = (np.clip(x, -1, 1) * 32767).astype("<i2")
     with wave.open(os.path.join(HERE, "..", "audio", name), "wb") as w:
         w.setnchannels(2)
         w.setsampwidth(2)
@@ -382,8 +414,8 @@ def write(name, x):
         w.writeframes(pcm.tobytes())
 
 
-write("mix.wav", master(mix) * gain)
+final = master(mix) * gain
+write("mix.wav", final)
 write("music.wav", master(music * 0.92) * gain)
 write("sfx.wav", master(effects * 0.82) * gain)
-rms = np.sqrt((master(mix) * gain) ** 2).mean()
-print(f"wrote audio/mix.wav  {N / SR:.2f}s  peak {np.abs(master(mix) * gain).max():.3f}  rms {20 * np.log10(np.sqrt(((master(mix) * gain) ** 2).mean())):.1f} dBFS")
+print(f"wrote audio/mix.wav  {N / SR:.2f}s  peak {np.abs(final).max():.3f}  rms {20 * np.log10(np.sqrt((final ** 2).mean())):.1f} dBFS")

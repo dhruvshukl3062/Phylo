@@ -6,8 +6,9 @@
 // Clips:
 //   twin   orbit the 3D twin, zoom, hover the front-left motor ("Front-left motor v1")
 //   flow   hold ` and dictate -> draft card with impact preview -> Confirm -> 100% -> 80%, graph propagates
-//   catch  a second run of the same story with the rig started first: the rig reports PASS on the
-//          Verification page and Phylo marks it "Passed on r0 · hardware now r1 · retest"
+//   catch  a second run of the same story with the rig started first. Records two clips:
+//          "running" (the test in progress on r0, before the swap) and "catch" (the rig reports
+//          PASS and Phylo marks it "Passed on r0 · hardware now r1 · retest")
 import { chromium } from "playwright";
 import fs from "node:fs";
 import { BASE, FAKE_SPEECH, HIDE_DEV, SENTENCE, reset, rigReport, rigStart } from "./lib.mjs";
@@ -186,6 +187,19 @@ if (want("catch")) {
   await rec.syncWallClock();
   const run = await rigStart(page.request);
   await until(text("9/10 valid"), 200);
+
+  // "A test is running": the Verification page with the rig's run in progress on r0, before the swap.
+  await page.getByRole("button", { name: "Verification" }).first().evaluate((el) => el.click());
+  await rec.hold(30);
+  await rec.setMouse(1150, 640);
+  await rec.hold(6);
+  rec.begin("running");
+  await rec.hold(20);
+  await rec.rect("running.started", page.getByText(/^Started /).first());
+  await rec.hold(60);
+  const running = rec.end();
+  console.log("running", running.frames, rec.meta.rects["running.started"]);
+
   const box = page.getByLabel("Describe a hardware change");
   await box.fill(SENTENCE);
   await box.press("Enter");
@@ -195,11 +209,7 @@ if (want("catch")) {
   await card.getByRole("button", { name: "Confirm" }).evaluate((el) => el.click());
   await until(text("8/10 valid"));
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
-  await rec.hold(300); // let the propagation banner expire
-  await page.getByRole("button", { name: "Verification" }).first().evaluate((el) => el.click());
-  await rec.hold(30);
-  await rec.setMouse(1150, 640);
-  await rec.hold(6);
+  await rec.hold(60);
   const row = page.getByText("Drivetrain calibration", { exact: true }).first().locator("xpath=ancestor::*[self::tr or @role='row' or self::li][1]");
   if (await row.count()) await rec.rect("catch.row.before", row);
 
@@ -218,7 +228,7 @@ if (want("catch")) {
   const retest = page.getByText("Passed on r0 · hardware now r1 · retest").first();
   await rec.rect("catch.retest", retest);
   await rec.rect("catch.status", page.getByText("Conflict", { exact: true }).last());
-  await rec.hold(100);
+  await rec.hold(190); // the re-cut holds on this row for 5.5 s
   const c = rec.end();
   console.log("catch", c.frames, c.marks, rec.meta.notes.reportedRun);
   rec.save();

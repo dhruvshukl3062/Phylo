@@ -1,7 +1,7 @@
 # Rebuilding the 20 s cut
 
 Everything is generated; nothing here is hand-edited footage. Run from `work/tools/`.
-`work/footage/` and `work/frames/` are not committed (about 340 MB and 600 MB), so a rebuild
+`work/footage/` and `work/frames/` are not committed (about 400 MB and 600 MB), so a rebuild
 starts at step 1.
 
 0. Server on the in-memory store, from the repo root (never touches Supabase):
@@ -9,14 +9,17 @@ starts at step 1.
        PHYLO_STORE=memory PHYLO_DEMO_ENGINEER_SWITCHING=true PHYLO_INGEST_TOKEN=brag-ingest \
        PHYLO_RESET_KEY=brag-reset ANTHROPIC_API_KEY= npx next dev -p 3230
 
-1. `node capture.mjs` records the three clips to `../footage/` at 3840×2160 (about 6 minutes).
-   `PREVIEW=1 node capture.mjs` is a quick low-res pass for checking choreography.
+1. `node capture.mjs` records four clips to `../footage/` at 3840×2160 (about 8 minutes):
+   `twin`, `flow`, `running` and `catch`. `ONLY=catch node capture.mjs` re-records just the
+   second take (`running` and `catch`). `PREVIEW=1` is a quick low-res pass.
 2. `node node-rects.mjs` adds the graph node positions; `node rig-output.mjs` saves the rig
-   script's real stdout for the terminal in cut 7.
+   script's real stdout for the terminal.
 3. `node events.mjs`, then `uv run --with numpy --with scipy python music.py`, writes the
    soundtrack to `../audio/` (`mix.wav`, plus `music.wav` and `sfx.wav` as stems).
-4. `node render.mjs --stills 3.0,12.9` for check stills; `node render.mjs` for all 600 frames.
-5. `./encode.sh` writes `../../brag.mp4` and `../../brag.jpg`.
+   `audio-check.py` prints levels per second and checks the low end against the beat grid.
+4. `node render.mjs --stills 2.5,17.5` for check stills; `node render.mjs` for all 600 frames;
+   `frame-check.py ../frames` looks for dropped images and frozen stretches.
+5. `./encode.sh` writes `../../brag.mp4` and the cover `../../brag.jpg` (the frame at 17.5 s).
 
 ## Changing things
 
