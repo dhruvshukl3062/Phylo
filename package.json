@@ -34,6 +34,7 @@
     "test": "vitest run",
     "db:seed": "tsx --env-file-if-exists=.env.local supabase/seed.mts",
     "rig:calibrate": "tsx --env-file-if-exists=.env.local scripts/rig-sim.mts calibrate",
-    "rig:telemetry": "tsx --env-file-if-exists=.env.local scripts/rig-sim.mts telemetry"
+    "rig:telemetry": "tsx --env-file-if-exists=.env.local scripts/rig-sim.mts telemetry",
+    "demo:reset": "tsx --env-file-if-exists=.env.local scripts/demo-reset.mts"
   }
 }

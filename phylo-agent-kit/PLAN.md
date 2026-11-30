@@ -150,7 +150,7 @@ in the tasks below.
   calibration and Navigation localization. Engine tests cover baseline, dedupe,
   confirm and dismiss.
 
-- [ ] **T8 · Demo reset + seed**
+- [x] **T8 · Demo reset + seed**
   `npm run demo:reset` calls the existing `POST /api/reset` and restores the clean
   starting state (100%, 10/10 valid, r0, no commits, no runs, no pending drafts, motor
   controller firmware 1.2). Idempotent and fast.

@@ -5,6 +5,7 @@ import { startTest } from "../src/engine";
 import { ingest } from "../src/lib/api";
 import { getStore, resetMemoryStore } from "../src/lib/store";
 import * as ingestRuns from "../src/app/api/ingest/test-runs/route";
+import * as resetRoute from "../src/app/api/reset/route";
 import * as draftsRoute from "../src/app/api/drafts/route";
 import * as ingestTelemetry from "../src/app/api/ingest/telemetry/route";
 import * as stateRoute from "../src/app/api/state/route";
@@ -211,5 +212,61 @@ describe("pending telemetry drafts over HTTP", () => {
     const state = await getState();
     expect(state).toMatchObject({ pendingDrafts: [], commits: [], revision: 0 });
     expect(state.tests.every((t) => t.status === "valid")).toBe(true);
+  });
+});
+
+describe("demo reset", () => {
+  const reset = (key = "reset-key") => resetRoute.POST(new Request("http://x/api/reset", { method: "POST", headers: { "x-phylo-reset-key": key } }));
+
+  // The whole demo over HTTP: rig starts calibration, Alex logs the swap, rig reports PASS, telemetry raises a draft.
+  async function demoPath() {
+    const rig = { authorization: "Bearer rig-token" };
+    const { run } = await (await post(ingestRuns.POST, { action: "start", test: "Drivetrain calibration", engineerId: "engineer-priya" }, rig)).json();
+    const before = await getState();
+    const swap = await post(commits.POST, {
+      engineerId: "engineer-alex", message: "Replaced front-left motor", source: "typed",
+      changes: [{ componentId: "front-left-motor", action: "replaced" }], expectedStateVersion: before.stateVersion,
+    });
+    expect(swap.status).toBe(201);
+    const reported = await (await post(ingestRuns.POST, { action: "report", runId: run.id, result: "passed" }, rig)).json();
+    await post(ingestTelemetry.POST, { deviceId: "motor-controller", firmwareVersion: "1.3" }, rig);
+    const state = await getState();
+    expect(reported.run).toMatchObject({ status: "conflict", startedRevision: 0, completedRevision: 1 });
+    expect(state.revision).toBe(1);
+    expect(state.tests.filter((t) => t.status === "valid")).toHaveLength(8);
+    expect(state.pendingDrafts).toHaveLength(1);
+    return state;
+  }
+
+  beforeEach(() => {
+    process.env.PHYLO_RESET_KEY = "reset-key";
+    process.env.PHYLO_INGEST_TOKEN = "rig-token";
+  });
+
+  it("restores the clean starting state, twice in a row", async () => {
+    for (let round = 0; round < 2; round++) {
+      const dirty = await demoPath();
+      const res = await reset();
+      expect(res.status).toBe(200);
+      const clean = await getState();
+      expect(clean).toMatchObject({ revision: 0, commits: [], testRuns: [] });
+      expect(clean.pendingDrafts ?? []).toEqual([]);
+      expect(clean.tests).toHaveLength(10);
+      expect(clean.tests.every((t) => t.status === "valid")).toBe(true);
+      expect(clean.components.every((c) => c.version === 1)).toBe(true);
+      expect(clean.components.find((c) => c.id === "motor-controller")).toMatchObject({ firmwareVersion: "1.2", serial: "MC-0417" });
+      expect(clean.engineers.map((e) => e.name)).toEqual(expect.arrayContaining(["Alex Chen", "Priya Patel"]));
+      // Polling clients ignore older snapshots, so a reset must move stateVersion forward.
+      expect(clean.stateVersion).toBe(dirty.stateVersion + 1);
+    }
+  });
+
+  it("is idempotent and guarded by its key", async () => {
+    expect((await reset()).status).toBe(200);
+    expect((await reset()).status).toBe(200);
+    expect(await getState()).toMatchObject({ revision: 0, commits: [], stateVersion: 2 });
+    expect((await reset("wrong")).status).toBe(401);
+    delete process.env.PHYLO_RESET_KEY;
+    expect((await reset()).status).toBe(404);
   });
 });
