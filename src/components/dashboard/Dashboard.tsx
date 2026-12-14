@@ -96,7 +96,11 @@ export function DashboardWorkspace({
     if (requestedNodeId) setSelectedNodeId(requestedNodeId);
   }, [requestedNodeId]);
 
-  const engineers = useMemo(() => [...(state?.engineers ?? []), ...(guestIds ?? []).flatMap((id) => guestEngineer(id) ?? [])], [state, guestIds]);
+  // The shared project lists only names people add themselves. A browser-only project also lists the name its creator chose.
+  const engineers = useMemo(
+    () => [...(localProjectId ? (state?.engineers ?? []) : []), ...(guestIds ?? []).flatMap((id) => guestEngineer(id) ?? [])],
+    [localProjectId, state, guestIds],
+  );
   const acting = engineers.find((e) => e.id === actingId);
   const addGuest = async (name: string) => {
     const id = guestId(name);
@@ -111,7 +115,7 @@ export function DashboardWorkspace({
   };
 
   useEffect(() => {
-    if (state && guestIds && engineers.length && !engineers.some((e) => e.id === actingId)) setActingId(engineers[0].id);
+    if (state && guestIds && !engineers.some((e) => e.id === actingId)) setActingId(engineers[0]?.id ?? "");
   }, [state, guestIds, engineers, actingId, setActingId]);
 
   // Short laptop/projector screens start with the dock collapsed so the robot and graph keep their height.
@@ -158,6 +162,10 @@ export function DashboardWorkspace({
 
   const act = useCallback(
     async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
+      if (!acting) {
+        setActionError("Add your name in the top bar first.");
+        return undefined;
+      }
       setBusy(true);
       setActionError(null);
       try {
@@ -170,7 +178,7 @@ export function DashboardWorkspace({
         setBusy(false);
       }
     },
-    [data],
+    [data, acting],
   );
 
   const exitSimulation = useCallback(() => {

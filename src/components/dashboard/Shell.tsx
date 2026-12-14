@@ -248,7 +248,7 @@ export function TopBar({
 
         <span className="hidden h-5 w-px bg-line sm:block" aria-hidden />
 
-        {adding ? (
+        {adding || engineers.length === 0 ? (
           <form onSubmit={submitAdd} className="flex items-center gap-1 text-[11.5px]">
             <UserPlus size={14} className="text-muted" />
             <input
@@ -266,9 +266,11 @@ export function TopBar({
             <button type="submit" disabled={saving || !newName.trim()} className="h-7 rounded-[5px] border border-line bg-panel px-2 text-[12px] text-fg hover:bg-raised disabled:opacity-50">
               {saving ? "Adding" : "Add"}
             </button>
-            <IconButton label="Cancel" onClick={closeAdd}>
-              <X size={13} />
-            </IconButton>
+            {engineers.length > 0 && (
+              <IconButton label="Cancel" onClick={closeAdd}>
+                <X size={13} />
+              </IconButton>
+            )}
             {addError && <span role="alert" className="max-w-[180px] truncate text-bad">{addError}</span>}
           </form>
         ) : (
@@ -281,7 +283,6 @@ export function TopBar({
             aria-label="Acting engineer"
             className="h-7 max-w-[64px] rounded-[5px] border border-line bg-panel px-1.5 text-[12px] text-fg hover:bg-raised sm:max-w-[150px]"
           >
-            {engineers.length === 0 && <option value="">No engineers</option>}
             {engineers.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name}
