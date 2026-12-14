@@ -43,8 +43,21 @@ export function incrementVersion(version: number): number {
   return version + 1;
 }
 
+/** Session guests are not stored in project state; the id carries the display name: "guest:Ada Lovelace". */
+export const GUEST_PREFIX = "guest:";
+
+export function guestId(name: string): string {
+  return GUEST_PREFIX + name.trim().replace(/\s+/g, " ").slice(0, 60);
+}
+
+export function guestEngineer(id: string): Engineer | undefined {
+  if (!id.startsWith(GUEST_PREFIX)) return undefined;
+  const name = id.slice(GUEST_PREFIX.length);
+  return name.trim() && name === name.trim() && name.length <= 60 ? { id, name, role: "Guest" } : undefined;
+}
+
 export function requireEngineer(state: ProjectState, engineerId: string): Engineer {
-  const engineer = state.engineers.find((candidate) => candidate.id === engineerId);
+  const engineer = state.engineers.find((candidate) => candidate.id === engineerId) ?? guestEngineer(engineerId);
   if (!engineer) {
     throw new EngineValidationError("UNKNOWN_ENGINEER", `Unknown engineer: ${engineerId}.`);
   }

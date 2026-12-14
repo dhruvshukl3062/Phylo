@@ -11,6 +11,8 @@ export { recordTelemetry, dismissDraft, type TelemetryResult } from "./telemetry
 export { startTest, completeTest, getReportedTestResult, type CompletedTestRun } from "./verification";
 export {
   StateVersionConflictError,
+  guestEngineer,
+  guestId,
   EngineValidationError,
   type CreationContext,
   type TimestampContext,

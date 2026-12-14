@@ -2,6 +2,7 @@
 
 import { AlertTriangle, ChevronDown, ChevronUp, Maximize2, Minimize2, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { guestEngineer, guestId } from "../../engine";
 
 import type { UseProjectStateResult } from "../../hooks/useProjectState";
 import type { ApiError, CommitDraft, ComponentChange, EngineeringCommit, SimulationResult, TestResult } from "../../types";
@@ -29,6 +30,8 @@ const CONNECTION_CODES = ["NETWORK_ERROR", "STORE_NOT_CONFIGURED", "PROJECT_NOT_
 
 type Focus = "robot" | "graph" | null;
 
+const GUESTS_KEY = "phylo.guests";
+
 export function Dashboard() {
   const data = useDashboardState();
   return <DashboardWorkspace data={data} />;
@@ -54,6 +57,16 @@ export function DashboardWorkspace({
   const [dockOpen, setDockOpen] = useState(true);
   const [testFilter, setTestFilter] = useState<TestFilter>("all");
   const [actingId, setActingId] = useStoredState<string>(localProjectId ? `phylo.engineer.${localProjectId}` : "phylo.engineer", "");
+  // Names people add for themselves live only in this browser tab's session, never in project state.
+  const [guestIds, setGuestIds] = useState<string[] | null>(null);
+  useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(sessionStorage.getItem(GUESTS_KEY) ?? "[]");
+      setGuestIds(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string" && !!guestEngineer(id)) : []);
+    } catch {
+      setGuestIds([]);
+    }
+  }, []);
   const [selectedCommitId, setSelectedCommitId] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>();
   const [category, setCategory] = useState<string | null>(null);
@@ -83,9 +96,23 @@ export function DashboardWorkspace({
     if (requestedNodeId) setSelectedNodeId(requestedNodeId);
   }, [requestedNodeId]);
 
+  const engineers = useMemo(() => [...(state?.engineers ?? []), ...(guestIds ?? []).flatMap((id) => guestEngineer(id) ?? [])], [state, guestIds]);
+  const acting = engineers.find((e) => e.id === actingId);
+  const addGuest = async (name: string) => {
+    const id = guestId(name);
+    const next = guestIds?.includes(id) ? guestIds : [...(guestIds ?? []), id];
+    try {
+      sessionStorage.setItem(GUESTS_KEY, JSON.stringify(next));
+    } catch {
+      /* storage unavailable: the name lasts until reload */
+    }
+    setGuestIds(next);
+    setActingId(id);
+  };
+
   useEffect(() => {
-    if (state && state.engineers.length && !state.engineers.some((e) => e.id === actingId)) setActingId(state.engineers[0].id);
-  }, [state, actingId, setActingId]);
+    if (state && guestIds && engineers.length && !engineers.some((e) => e.id === actingId)) setActingId(engineers[0].id);
+  }, [state, guestIds, engineers, actingId, setActingId]);
 
   // Short laptop/projector screens start with the dock collapsed so the robot and graph keep their height.
   useEffect(() => {
@@ -293,7 +320,8 @@ export function DashboardWorkspace({
           onSection={setSection}
           navCollapsed={nav === "collapsed"}
           onToggleNav={() => setNav(nav === "collapsed" ? "expanded" : "collapsed")}
-          engineers={state?.engineers ?? []}
+          engineers={engineers}
+          onAddEngineer={addGuest}
           actingEngineerId={actingId}
           onActingEngineer={setActingId}
           simActive={simActive}
@@ -442,7 +470,7 @@ export function DashboardWorkspace({
 
             <CaptureBar
               selected={selectedNodeId ? index.components.get(selectedNodeId) : undefined}
-              acting={index.engineers.get(actingId)}
+              acting={acting}
               drafting={drafting}
               disabled={!actingId}
               resetSignal={captureReset}
@@ -455,7 +483,7 @@ export function DashboardWorkspace({
                   draft={reviewDraft}
                   state={state}
                   index={index}
-                  actingName={index.engineers.get(actingId)?.name.split(" ")[0]}
+                  actingName={acting?.name.split(" ")[0]}
                   busy={busy}
                   simulate={data.simulateChanges}
                   onPreview={setDraftPreview}

@@ -1,6 +1,6 @@
 // Pure display helpers for the dashboard. Nothing here decides verification
 // validity: statuses, versions and affected IDs always come from backend state.
-import { explainDependency, getReportedTestResult } from "../../engine";
+import { explainDependency, getReportedTestResult, guestEngineer } from "../../engine";
 import { COMMIT_SOURCES } from "../../types";
 import type {
   CommitSource,
@@ -105,7 +105,9 @@ export function indexState(state: ProjectState): NodeIndex {
   return {
     components: new Map(state.components.map((c) => [c.id, c])),
     tests: new Map(state.tests.map((t) => [t.id, t])),
-    engineers: new Map(state.engineers.map((e) => [e.id, e])),
+    engineers: new Map(
+      [...state.engineers, ...[...state.testRuns.map((r) => r.engineerId), ...state.commits.map((c) => c.author.id)].flatMap((id) => guestEngineer(id) ?? [])].map((e) => [e.id, e]),
+    ),
   };
 }
 

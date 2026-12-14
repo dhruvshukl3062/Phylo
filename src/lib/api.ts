@@ -2,6 +2,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { COMMIT_SOURCES, type ApiError, type ProjectState, type StateResponse } from "../types";
+import { guestEngineer } from "../engine/versioning";
 import { getStore, StoreConfigError } from "./store";
 
 // ---------- Request schemas (mirror src/types/index.ts) ----------
@@ -11,7 +12,7 @@ const componentChange = z.object({
   action: z.string().min(1),
   description: z.string().optional(),
 });
-const engineerId = z.string().min(1);
+const engineerId = z.string().min(1).max(80);
 const expectedStateVersion = z.number().int().nonnegative();
 
 export const commitSchema = z.object({
@@ -145,7 +146,8 @@ export function authorizeEngineer(req: Request, claimedId: string, state: Projec
   } else if (process.env.PHYLO_DEMO_ENGINEER_SWITCHING !== "true") {
     return errorResponse(401, "UNAUTHENTICATED", "Send `Authorization: Bearer <engineer token>`.");
   }
-  if (!state.engineers.some((e) => e.id === claimedId)) {
+  // Session guests are allowed only in demo switching mode: a token always names a stored engineer.
+  if (!state.engineers.some((e) => e.id === claimedId) && (header || !guestEngineer(claimedId))) {
     return errorResponse(403, "UNKNOWN_ENGINEER", `Engineer ${claimedId} is not part of this project.`);
   }
   return null;

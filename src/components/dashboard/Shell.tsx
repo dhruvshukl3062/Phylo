@@ -1,7 +1,7 @@
 "use client";
 
-import { AlertTriangle, Beaker, Bot, FlaskConical, GitCommitHorizontal, LayoutGrid, PanelLeftClose, PanelLeftOpen, UserRound, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { AlertTriangle, Beaker, Bot, FlaskConical, GitCommitHorizontal, LayoutGrid, PanelLeftClose, PanelLeftOpen, UserPlus, UserRound, X } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
 
 import type { Engineer, ProjectState } from "../../types";
 import type { DashboardMetrics, NodeIndex } from "./lib";
@@ -117,6 +117,8 @@ export function Sidebar({
   );
 }
 
+const ADD_ENGINEER = "__add_engineer__";
+
 export type Connection = "connecting" | "synced" | "error";
 
 export function TopBar({
@@ -130,6 +132,7 @@ export function TopBar({
   engineers,
   actingEngineerId,
   onActingEngineer,
+  onAddEngineer,
   simActive,
   onExitSimulation,
   local,
@@ -145,12 +148,35 @@ export function TopBar({
   engineers: Engineer[];
   actingEngineerId: string;
   onActingEngineer: (id: string) => void;
+  /** Adds a person and selects them. Rejects with a message the form shows. */
+  onAddEngineer: (name: string) => Promise<void>;
   simActive: boolean;
   onExitSimulation: () => void;
   local: boolean;
   projectMenu: ReactNode;
 }) {
   const acting = engineers.find((e) => e.id === actingEngineerId);
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [addError, setAddError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const closeAdd = () => { setAdding(false); setNewName(""); setAddError(null); };
+  const submitAdd = async (e: FormEvent) => {
+    e.preventDefault();
+    const name = newName.trim().replace(/\s+/g, " ");
+    if (!name) return;
+    const existing = engineers.find((en) => en.name.toLowerCase() === name.toLowerCase());
+    if (existing) { onActingEngineer(existing.id); closeAdd(); return; }
+    setSaving(true);
+    try {
+      await onAddEngineer(name);
+      closeAdd();
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : "Could not add that name.");
+    } finally {
+      setSaving(false);
+    }
+  };
   const conn = {
     connecting: { label: local ? "Opening project" : "Connecting", color: "var(--color-idle)" },
     synced: { label: local ? "Saved in this browser" : "Synced", color: "var(--color-ok)" },
@@ -222,13 +248,36 @@ export function TopBar({
 
         <span className="hidden h-5 w-px bg-line sm:block" aria-hidden />
 
+        {adding ? (
+          <form onSubmit={submitAdd} className="flex items-center gap-1 text-[11.5px]">
+            <UserPlus size={14} className="text-muted" />
+            <input
+              autoFocus
+              value={newName}
+              onChange={(e) => { setNewName(e.target.value); setAddError(null); }}
+              onKeyDown={(e) => e.key === "Escape" && closeAdd()}
+              maxLength={60}
+              placeholder="Your name"
+              aria-label="Your name"
+              aria-invalid={!!addError}
+              title={addError ?? undefined}
+              className={`h-7 w-[110px] rounded-[5px] border bg-panel px-1.5 text-[12px] text-fg sm:w-[150px] ${addError ? "border-bad" : "border-line"}`}
+            />
+            <button type="submit" disabled={saving || !newName.trim()} className="h-7 rounded-[5px] border border-line bg-panel px-2 text-[12px] text-fg hover:bg-raised disabled:opacity-50">
+              {saving ? "Adding" : "Add"}
+            </button>
+            <IconButton label="Cancel" onClick={closeAdd}>
+              <X size={13} />
+            </IconButton>
+            {addError && <span role="alert" className="max-w-[180px] truncate text-bad">{addError}</span>}
+          </form>
+        ) : (
         <label className="flex items-center gap-2 text-[11.5px] text-muted">
           <span className="hidden xl:inline">Acting as</span>
           {acting ? <Avatar engineer={acting} size={20} /> : <UserRound size={14} />}
           <select
             value={actingEngineerId}
-            onChange={(e) => onActingEngineer(e.target.value)}
-            disabled={engineers.length === 0}
+            onChange={(e) => (e.target.value === ADD_ENGINEER ? setAdding(true) : onActingEngineer(e.target.value))}
             aria-label="Acting engineer"
             className="h-7 max-w-[64px] rounded-[5px] border border-line bg-panel px-1.5 text-[12px] text-fg hover:bg-raised sm:max-w-[150px]"
           >
@@ -238,8 +287,10 @@ export function TopBar({
                 {e.name}
               </option>
             ))}
+            <option value={ADD_ENGINEER}>+ Add your name…</option>
           </select>
         </label>
+        )}
       </div>
     </header>
   );
