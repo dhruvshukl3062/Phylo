@@ -122,7 +122,7 @@ export async function loadState(): Promise<ProjectState | Response> {
 
 // ---------- Engineer attribution ----------
 // Credentials: PHYLO_ENGINEER_TOKENS="tokenA=eng-a,tokenB=eng-b" (server-only), sent as `Authorization: Bearer <token>`.
-// DEMO ONLY: PHYLO_DEMO_ENGINEER_SWITCHING=true trusts the body's engineerId when no token is sent,
+// DEMO ONLY: unless PHYLO_DEMO_ENGINEER_SWITCHING=false, the body's engineerId is trusted when no token is sent,
 // so the dashboard's engineer switcher works without secrets in the browser. This is not authentication.
 
 function tokenMap(): Map<string, string> {
@@ -143,7 +143,7 @@ export function authorizeEngineer(req: Request, claimedId: string, state: Projec
     if (resolved !== claimedId) {
       return errorResponse(403, "ENGINEER_MISMATCH", `Token belongs to ${resolved}, but request claims ${claimedId}.`);
     }
-  } else if (process.env.PHYLO_DEMO_ENGINEER_SWITCHING !== "true") {
+  } else if (process.env.PHYLO_DEMO_ENGINEER_SWITCHING === "false") {
     return errorResponse(401, "UNAUTHENTICATED", "Send `Authorization: Bearer <engineer token>`.");
   }
   // Session guests are allowed only in demo switching mode: a token always names a stored engineer.

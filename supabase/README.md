@@ -21,13 +21,13 @@ The whole `ProjectState` lives in `state` (components, dependencies, tests, test
 | `PHYLO_PROJECT_ID` | no (`phylo-demo`) | Row id in `projects` |
 | `PHYLO_STORE` | no | `memory` = dev-only in-process store |
 | `PHYLO_ENGINEER_TOKENS` | for MCP | `token=engineerId,…`; clients send `Authorization: Bearer <token>` |
-| `PHYLO_DEMO_ENGINEER_SWITCHING` | for dashboard | `true` = **demo only**: token-less requests may act as any engineer in the project |
+| `PHYLO_DEMO_ENGINEER_SWITCHING` | on by default | **demo only**: token-less requests may act as any engineer or typed-in name. Set `false` to require tokens |
 | `PHYLO_RESET_KEY` | no | Enables `POST /api/reset` (header `x-phylo-reset-key`) |
 
 ## 3. Engineer attribution (hackathon-grade, not production auth)
 
 - **With a token** (MCP or scripts): the token resolves to an engineer. The body's `engineerId` must match it (`403 ENGINEER_MISMATCH`), and an unknown token gets `401 INVALID_CREDENTIALS`. The MCP server holds the token(s) for the engineer(s) it speaks for. There is no voice or biometric identification.
-- **Without a token:** the request is rejected with `401 UNAUTHENTICATED`, unless `PHYLO_DEMO_ENGINEER_SWITCHING=true`. In that case the dashboard's engineer picker is trusted. This is a labelled demo feature.
+- **Without a token:** the request is rejected with `401 UNAUTHENTICATED`, unless demo switching is on (the default; `PHYLO_DEMO_ENGINEER_SWITCHING=false` turns it off). In that case the dashboard's engineer picker is trusted. This is a labelled demo feature.
 - In both cases the engineer must exist in `state.engineers` (`403 UNKNOWN_ENGINEER`).
 
 ## 4. Status codes
